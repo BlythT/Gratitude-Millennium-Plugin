@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { detectAppId, detectGameName } from './dom';
-import { SELECTORS } from '../types';
+import { STEAM_CLASS_SETS } from '../../lib/steam-classes';
 
 vi.mock('../../lib/logger', () => ({ log: vi.fn() }));
 
@@ -14,14 +14,15 @@ interface FakeNode {
   parent?: FakeNode;
 }
 
-const GAME_NAME_CLASS = SELECTORS.standard.gameName.slice(1);
+// The title's class in the current Steam client; the selector also lists older clients' names
+const GAME_NAME_CLASS = STEAM_CLASS_SETS[0].gameName;
 
 function descendants(node: FakeNode): FakeNode[] {
   return (node.children ?? []).flatMap((child) => [child, ...descendants(child)]);
 }
 
 function matches(node: FakeNode, selector: string): boolean {
-  if (selector === `.${GAME_NAME_CLASS}`) return node.cls === GAME_NAME_CLASS;
+  if (selector.split(', ').includes(`.${GAME_NAME_CLASS}`)) return node.cls === GAME_NAME_CLASS;
   if (selector === '[data-appid]') return node.attrs?.['data-appid'] !== undefined;
   if (selector === 'a[href]') return node.tag === 'a' && node.attrs?.href !== undefined;
   if (selector === 'img[src]') return node.tag === 'img' && node.attrs?.src !== undefined;

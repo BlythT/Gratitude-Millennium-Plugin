@@ -113,7 +113,7 @@ const Badge = ({ icon, tooltipText, valueText, onIconClick, onTextClick }: Badge
   };
   return (
       <FocusBox
-        className={`${UI_CLASSES.displayContainer} _3pS8kMrtScuY1Qf-W8tmRV Panel`}
+        className={`${UI_CLASSES.displayContainer} Panel`}
         onActivate={activate}
         role="button"
         tabIndex={0}
