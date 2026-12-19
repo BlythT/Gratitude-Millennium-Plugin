@@ -1,10 +1,10 @@
-import { en, type MessageKey, type Messages } from './en';
-import { europeanLocales } from './locales/european';
-import { easternLocales } from './locales/eastern';
-import { asianLocales } from './locales/asian';
-import { syncLocales } from './locales/sync';
-import { soundLocales } from './locales/sound';
-import { importLocales } from './locales/import';
+import { en, type MessageKey, type Messages } from './en.ts';
+import { europeanLocales } from './locales/european.ts';
+import { easternLocales } from './locales/eastern.ts';
+import { asianLocales } from './locales/asian.ts';
+import { syncLocales } from './locales/sync.ts';
+import { soundLocales } from './locales/sound.ts';
+import { importLocales } from './locales/import.ts';
 
 export { en, type MessageKey, type Messages };
 

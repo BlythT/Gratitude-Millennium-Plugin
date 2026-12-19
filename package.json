@@ -2,12 +2,12 @@
 	"scripts": {
 		"dev": "millennium-ttc --build dev",
 		"build": "millennium-ttc --build prod",
-		"match:licenses": "tsx ./tools/license-match-report.mjs",
-		"test:badges": "tsx ./tools/badge-sweep.mjs",
+		"match:licenses": "node ./tools/license-match-report.mjs",
+		"test:badges": "node ./tools/badge-sweep.mjs",
 		"test:badges:languages": "node ./tools/language-sweep.mjs",
-		"test:license-list": "tsx ./tools/license-list-check.mjs",
-		"test:steam-classes": "tsx ./tools/steam-classes-check.mjs",
-		"i18n:review": "tsx ./tools/i18n-review.mjs",
+		"test:license-list": "node ./tools/license-list-check.mjs",
+		"test:steam-classes": "node ./tools/steam-classes-check.mjs",
+		"i18n:review": "node ./tools/i18n-review.mjs",
 		"release": "node ./tools/release.mjs",
 		"test:lua": "lua tools/test_cache_merger.lua && lua tools/test_browser_hooks.lua",
 		"type-check": "tsc --project frontend/tsconfig.json --noEmit && tsc --project webkit/tsconfig.json --noEmit",
@@ -24,8 +24,7 @@
 		"@types/webpack": "^5.28.5",
 		"@typescript-eslint/eslint-plugin": "^8.63.0",
 		"@typescript-eslint/parser": "^8.63.0",
-		"eslint": "^10.7.0",
-		"tsx": "^4.23.0",
+		"eslint": "^10.7.0",
 		"vitest": "^4.1.10"
 	},
 	"type": "module",
@@ -35,6 +34,9 @@
 	"main": "./frontend/index.jsx",
 	"author": "Millennium",
 	"license": "MIT",
+	"engines": {
+		"node": ">=22.18"
+	},
 	"dependencies": {
 		"@steambrew/api": "^5.5.3",
 		"@steambrew/client": "^5.5.3",

@@ -3,7 +3,7 @@
 import { readFile, readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
-import { fuzzyMatchLicenseName, normalizeForComparison } from '../lib/license-matching.js';
+import { fuzzyMatchLicenseName, normalizeForComparison } from '../lib/license-matching.ts';
 
 const DEFAULT_CACHE_PATH = path.resolve('backend/gratitude_cache.json');
 function parseArgs(argv) {
