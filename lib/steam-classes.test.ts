@@ -6,6 +6,7 @@ import {
   classNamesOf,
   checkClassSets,
   findSteamUiPackage,
+  groupChannelsByPackage,
   type SteamClassSet,
 } from './steam-classes';
 
@@ -117,5 +118,35 @@ describe('findSteamUiPackage', () => {
 
   it('returns null when the manifest has no UI package', () => {
     expect(findSteamUiPackage(manifest.replace('steamui_websrc_all"', 'renamed"'))).toBeNull();
+  });
+});
+
+describe('groupChannelsByPackage', () => {
+  const pkg = (file: string, version: string) => ({ version, file, size: 1, sha2: 'x' });
+
+  it('puts channels on the same UI files in one group', () => {
+    const groups = groupChannelsByPackage([
+      { channel: 'stable', uiPackage: pkg('ui.zip.aaa', '1') },
+      { channel: 'beta', uiPackage: pkg('ui.zip.aaa', '1') },
+    ]);
+    expect(groups).toHaveLength(1);
+    expect(groups[0].channels).toEqual(['stable', 'beta']);
+  });
+
+  it('keeps channels on different UI files apart, in the order given', () => {
+    const groups = groupChannelsByPackage([
+      { channel: 'stable', uiPackage: pkg('ui.zip.aaa', '1') },
+      { channel: 'beta', uiPackage: pkg('ui.zip.bbb', '2') },
+    ]);
+    expect(groups.map((g) => g.channels)).toEqual([['stable'], ['beta']]);
+    expect(groups.map((g) => g.uiPackage.file)).toEqual(['ui.zip.aaa', 'ui.zip.bbb']);
+  });
+
+  it('groups by the package, not the client version', () => {
+    const groups = groupChannelsByPackage([
+      { channel: 'stable', uiPackage: pkg('ui.zip.aaa', '1') },
+      { channel: 'beta', uiPackage: pkg('ui.zip.aaa', '2') },
+    ]);
+    expect(groups).toHaveLength(1);
   });
 });

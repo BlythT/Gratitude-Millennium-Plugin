@@ -127,3 +127,24 @@ export function findSteamUiPackage(manifest: string): SteamUiPackage | null {
   if (!file || !sha2 || !Number.isFinite(size) || size <= 0) return null;
   return { version: field(manifest, 'version'), file, size, sha2 };
 }
+
+export interface SharedSteamUiPackage<Channel extends string> {
+  uiPackage: SteamUiPackage;
+  // Every channel whose client ships this package, in the order they were given
+  channels: Channel[];
+}
+
+// Groups Steam's release channels by the UI package their client ships. Valve names a package
+// after its contents, so channels on the same UI files name the same file, and it only needs
+// downloading and checking once.
+export function groupChannelsByPackage<Channel extends string>(
+  packages: { channel: Channel; uiPackage: SteamUiPackage }[],
+): SharedSteamUiPackage<Channel>[] {
+  const groups = new Map<string, SharedSteamUiPackage<Channel>>();
+  for (const { channel, uiPackage } of packages) {
+    const group = groups.get(uiPackage.file);
+    if (group) group.channels.push(channel);
+    else groups.set(uiPackage.file, { uiPackage, channels: [channel] });
+  }
+  return [...groups.values()];
+}

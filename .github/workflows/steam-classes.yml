@@ -4,7 +4,9 @@ name: Steam class names
 # showing with no error. This downloads the current stable and beta Steam clients' UI files from
 # Valve each day and checks the names in lib/steam-classes.ts are still there. A rename usually
 # reaches the beta first, so the beta check gives time to add the new names before most people
-# get them. When a check fails it opens an issue, or comments on the one already open.
+# get them. While both clients ship the same UI files, they are downloaded and checked once.
+# When the check fails it opens an issue, or comments on the one already open; the output in the
+# issue says which client failed.
 #
 # GitHub turns scheduled workflows off after 60 days without a commit to the repository; turn it
 # back on from the Actions tab.
@@ -21,10 +23,6 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        channel: [stable, beta]
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -36,20 +34,20 @@ jobs:
         with:
           node-version: '24'
 
-      - name: Check Steam's ${{ matrix.channel }} client
+      - name: Check Steam's stable and beta clients
         run: |
           set -o pipefail
-          node tools/steam-classes-check.mjs --channel ${{ matrix.channel }} 2>&1 | tee check-output.txt
+          node tools/steam-classes-check.mjs --channel all 2>&1 | tee check-output.txt
 
       - name: Report a failure
         if: failure()
         env:
           GH_TOKEN: ${{ github.token }}
-          TITLE: "Steam's ${{ matrix.channel }} client no longer has the class names Gratitude looks for"
+          TITLE: "Steam no longer has the class names Gratitude looks for"
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           {
-            echo "The daily check of Steam's ${{ matrix.channel }} client failed. If Steam renamed its classes, the Gifted badge has stopped showing on that client."
+            echo "The daily check of Steam's stable and beta clients failed. If Steam renamed its classes, the Gifted badge has stopped showing on the client marked FAILED below."
             echo
             echo '```'
             cat check-output.txt 2>/dev/null || echo '(the check produced no output)'
