@@ -1,0 +1,69 @@
+name: Steam class names
+
+# Steam can rename the classes Gratitude finds the Library's stats row by, which stops the badge
+# showing with no error. This downloads the current stable and beta Steam clients' UI files from
+# Valve each day and checks the names in lib/steam-classes.ts are still there. A rename usually
+# reaches the beta first, so the beta check gives time to add the new names before most people
+# get them. When a check fails it opens an issue, or comments on the one already open.
+#
+# GitHub turns scheduled workflows off after 60 days without a commit to the repository; turn it
+# back on from the Actions tab.
+
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: [stable, beta]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check Steam's ${{ matrix.channel }} client
+        run: |
+          set -o pipefail
+          npm run -s test:steam-classes -- --channel ${{ matrix.channel }} 2>&1 | tee check-output.txt
+
+      - name: Report a failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: "Steam's ${{ matrix.channel }} client no longer has the class names Gratitude looks for"
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          {
+            echo "The daily check of Steam's ${{ matrix.channel }} client failed. If Steam renamed its classes, the Gifted badge has stopped showing on that client."
+            echo
+            echo '```'
+            cat check-output.txt 2>/dev/null || echo '(the check produced no output)'
+            echo '```'
+            echo
+            echo "Run: $RUN_URL"
+            echo
+            echo 'To fix it, add a set with the new names to `lib/steam-classes.ts`. The note at the top of that file says how.'
+          } > body.md
+          existing=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"$TITLE\"" --json number --jq '.[0].number')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --repo "$GITHUB_REPOSITORY" --body-file body.md
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --label bug --body-file body.md
+          fi
