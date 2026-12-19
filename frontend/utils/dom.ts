@@ -70,10 +70,9 @@ function getAppIdNearTitle(doc: Document): { appId: number; source: string } | n
   return null;
 }
 
-// Steam's own globals in the client UI context; they aren't typed
+// Steam's window store in the client UI context; the library doesn't type it
 interface SteamGlobals {
   SteamUIStore?: { WindowStore?: { GetWindowInstanceFromWindow?: (w: Window | null) => { History?: { location?: { pathname?: string } } } | null } };
-  appStore?: { GetAppOverviewByAppID?: (appId: number) => { display_name?: string } | null };
 }
 
 // The App ID in the route of the Steam window showing doc (/library/app/<id>)
@@ -89,7 +88,7 @@ function getAppIdFromRoute(doc: Document): number | null {
 
 function getAppName(appId: number): string | null {
   try {
-    return (window as unknown as SteamGlobals).appStore?.GetAppOverviewByAppID?.(appId)?.display_name ?? null;
+    return window.appStore?.GetAppOverviewByAppID?.(appId)?.display_name ?? null;
   } catch {
     return null;
   }

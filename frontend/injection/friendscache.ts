@@ -32,7 +32,7 @@ const clientRetries = new Map<string, number>();
 function clientFriends(): ClientFriend[] {
 	try {
 		const store = (window as unknown as { g_FriendsUIApp?: { FriendStore?: { all_friends?: ClientFriend[] } } }).g_FriendsUIApp?.FriendStore;
-		return [...(store?.all_friends ?? [])];
+		return store?.all_friends ?? [];
 	} catch {
 		return [];
 	}
