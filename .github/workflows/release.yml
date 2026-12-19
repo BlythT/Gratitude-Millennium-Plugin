@@ -1,19 +1,98 @@
 name: Release Plugin
 
+# Two ways to release:
+#
+# - From the Actions tab: run this workflow from main and type the version. It runs the release
+#   script here (bumps plugin.json, moves the changelog's Unreleased entries under the version,
+#   commits with those notes as the message, tags), pushes the commit and tag to main, then builds
+#   and publishes. Tick "dry run" to see the notes and build the zip without pushing or publishing.
+# - From a computer: npm run release <version>, then git push origin main --tags. The pushed tag
+#   starts this workflow, which builds and publishes.
+#
+# The jobs that can write to the repository never install packages, and the job that installs
+# packages and builds can only read. A package's install script therefore never runs next to a
+# token that could push or publish.
+
 on:
   push:
     tags:
       - 'v*' # Runs when you push a new version tag
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release, such as 1.4.3'
+        required: true
+        type: string
+      dry_run:
+        description: 'Dry run: show the notes and build, without pushing or publishing'
+        type: boolean
+        default: false
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
-  build:
+  # Only when started from the Actions tab: make the release commit and tag
+  prepare:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+
+      # The release script uses none of the project's packages, and Node runs its TypeScript
+      # import itself, so nothing is installed in this job
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      # The version goes in through the environment, never pasted into the script text, and the
+      # release script turns away anything that isn't a version number
+      - name: Prepare the release
+        id: release
+        env:
+          VERSION: ${{ inputs.version }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            node tools/release.mjs "$VERSION" --dry-run
+            exit 0
+          fi
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Releases are made from main; this run was started from $GITHUB_REF_NAME."
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          node tools/release.mjs "$VERSION"
+          tag="$(git describe --tags --exact-match HEAD)"
+          # Both or neither: main never gets the commit without its tag
+          git push --atomic origin HEAD:refs/heads/main "refs/tags/$tag"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: prepare
+    # Runs after prepare, or without it when a pushed tag started the workflow
+    if: ${{ !cancelled() && (needs.prepare.result == 'success' || needs.prepare.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    env:
+      # The tag being released; on a dry run, a stand-in name for the zip
+      TAG: ${{ needs.prepare.outputs.tag || (github.event_name == 'push' && github.ref_name) || 'dry-run' }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.tag || github.ref }}
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -22,7 +101,7 @@ jobs:
           cache: 'npm'
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
 
       - name: Build plugin
         run: npm run build
@@ -35,13 +114,43 @@ jobs:
           cp plugin.json gratitude/
           cp LICENSE gratitude/
           cp README.md gratitude/
-          # Uses the pushed tag name for the filename
-          zip -r gratitude-for-millenium-${{ github.ref_name }}.zip gratitude
+          zip -r "gratitude-for-millenium-$TAG.zip" gratitude
 
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+      - name: Keep the zip for the publish job
+        uses: actions/upload-artifact@v4
         with:
-          files: gratitude-for-millenium-${{ github.ref_name }}.zip
-          generate_release_notes: true
+          name: plugin-zip
+          path: gratitude-for-millenium-*.zip
+          if-no-files-found: error
+
+  publish:
+    needs: [prepare, build]
+    if: ${{ !cancelled() && needs.build.result == 'success' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.prepare.outputs.tag || github.ref_name }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Fetch the zip
+        uses: actions/download-artifact@v4
+        with:
+          name: plugin-zip
+
+      # The release's text is the release commit's message body: the version's changelog section.
+      # A release commit without one (made by an older release script) gets GitHub's own notes.
+      - name: Create GitHub Release
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git log -1 --format=%b > release-notes.md
+          if [ -s release-notes.md ] && grep -q '[^[:space:]]' release-notes.md; then
+            gh release create "$TAG" "gratitude-for-millenium-$TAG.zip" --title "$TAG" --notes-file release-notes.md
+          else
+            gh release create "$TAG" "gratitude-for-millenium-$TAG.zip" --title "$TAG" --generate-notes
+          fi
