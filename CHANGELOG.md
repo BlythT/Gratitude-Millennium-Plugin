@@ -8,6 +8,7 @@ All notable changes to this project will be documented in this file.
 
 - A data file cut short by a power cut or a Steam crash no longer stops Gratitude from starting. The damaged file is set aside as a `.damaged` copy and Gratitude starts without it, reading the licenses from Steam again. On Millennium v3.6.3 such a file crashed the plugin on every Steam start until it was deleted by hand.
 - Data files are now written to a new file that replaces the old one, so a file is never left half written. Files that haven't changed are no longer rewritten when Steam closes.
+- Non-Steam games added to your Library no longer show a question mark badge stuck on "Loading...". They have no Steam license, so Gratitude now shows nothing on them.
 
 ## v1.4.2 - 2026-12-19
 

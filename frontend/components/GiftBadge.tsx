@@ -10,7 +10,7 @@ import { gameLicenseCache, type UserLicenseCache } from '../injection/gamelicens
 import { giverCache } from '../injection/givercache';
 import { getCurrentAccountID } from '../../lib/steamid';
 import { detectGameName, detectAppId } from '../utils/dom';
-import { isBorrowed, ownerAccountIdOf, purchasedTimeOf } from '../utils/ownership';
+import { isBorrowed, ownerAccountIdOf, purchasedTimeOf, isNonSteamGame, appTypeOf } from '../utils/ownership';
 import { fuzzyMatchLicenseName } from '../../lib/license-matching.js';
 import { chooseLicenseByDate } from '../../lib/license-by-date';
 import { giftVerdictForApp, formatLicenseDate, type ClientLicense } from '../../lib/client-licenses';
@@ -194,6 +194,13 @@ export const GiftBadge: React.FC<{ doc: Document }> = ({ doc }) => {
   }, [steamID]);
 
   if (!steamID || !gameName) {
+    return null;
+  }
+
+  // A non-Steam game has no Steam license, so it can't have been gifted, and a sync would never
+  // find it: without this it would show the question mark and "Loading..." for good
+  if (appId && isNonSteamGame(appTypeOf(appId))) {
+    logDebug(`[GiftBadge] Render aborted: "${gameName}" is a non-Steam game.`);
     return null;
   }
 

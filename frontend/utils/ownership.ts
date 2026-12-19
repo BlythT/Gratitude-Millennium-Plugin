@@ -10,9 +10,21 @@ export function isBorrowed(ownerAccountId: unknown, accountId: string): boolean 
 	return String(ownerAccountId) !== accountId;
 }
 
+// Non-Steam games: a game added to the Library as a shortcut has no Steam license, so it was
+// never gifted through Steam and neither the license list nor the licenses page will ever list it.
+
+// Steam's app type for a shortcut to a non-Steam game
+const SHORTCUT_APP_TYPE = 1073741824;
+
+// True when Steam's app type says the game is a non-Steam shortcut
+export function isNonSteamGame(appType: unknown): boolean {
+	return appType === SHORTCUT_APP_TYPE;
+}
+
 interface AppOverview {
 	owner_account_id?: unknown;
 	rt_purchased_time?: number;
+	app_type?: unknown;
 }
 
 // Steam's app data for a game. appStore is Steam's own global in the client UI context; it isn't
@@ -36,4 +48,10 @@ export function ownerAccountIdOf(appId: number): unknown {
 // or undefined when Steam's app data isn't available
 export function purchasedTimeOf(appId: number): number | undefined {
 	return appOverviewOf(appId)?.rt_purchased_time;
+}
+
+// Steam's type for the app (a game, a tool, a non-Steam shortcut), or undefined when Steam's app
+// data isn't available
+export function appTypeOf(appId: number): unknown {
+	return appOverviewOf(appId)?.app_type;
 }
