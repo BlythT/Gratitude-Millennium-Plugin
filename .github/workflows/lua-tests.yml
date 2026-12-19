@@ -1,0 +1,38 @@
+name: Lua tests
+
+# Runs the backend's Lua tests (tools/test_*.lua) on pull requests and on main. They run on Lua
+# (npm run test:lua) and again on LuaJIT, which is what Millennium runs the backend on.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install Lua and LuaJIT
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq lua5.4 luajit
+          lua -v
+          luajit -v
+
+      # The script only calls lua, so it needs none of the project's packages installed
+      - name: Run the tests on Lua
+        run: npm run test:lua
+
+      - name: Run the tests on LuaJIT
+        run: |
+          for test in tools/test_*.lua; do
+            echo "== $test"
+            luajit "$test"
+          done
