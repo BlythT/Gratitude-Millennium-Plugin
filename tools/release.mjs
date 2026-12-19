@@ -4,9 +4,9 @@ import fs from 'fs';
 import os from 'os';
 import { execSync, execFileSync } from 'child_process';
 import path from 'path';
-import { prepareChangelog, releaseCommitMessage } from '../lib/release-notes.ts';
+import { prepareChangelog, releaseCommitMessage, setPluginVersion } from '../lib/release-notes.ts';
 
-const pluginJsonPath = path.resolve('./plugin.json');
+const configPath = path.resolve('./millennium.toml');
 const changelogPath = path.resolve('./CHANGELOG.md');
 
 const args = process.argv.slice(2);
@@ -61,19 +61,16 @@ try {
 }
 
 try {
-  // 1. Update plugin.json to target version
-  console.log(`Bumping plugin.json to ${version}...`);
-  const pluginData = JSON.parse(fs.readFileSync(pluginJsonPath, 'utf8'));
-  pluginData.version = version;
-  // Use tabs to match original formatting
-  fs.writeFileSync(pluginJsonPath, JSON.stringify(pluginData, null, '\t') + '\n');
+  // 1. Update millennium.toml to target version
+  console.log(`Bumping millennium.toml to ${version}...`);
+  fs.writeFileSync(configPath, setPluginVersion(fs.readFileSync(configPath, 'utf8'), version));
 
   // 2. Move the Unreleased entries under the new version, unless its section was already written
   fs.writeFileSync(changelogPath, prepared.changelog);
 
   // 3. Commit the target version, with the release notes as the message
   console.log(`Committing release ${tag}...`);
-  execSync('git add plugin.json CHANGELOG.md', { stdio: 'inherit' });
+  execSync('git add millennium.toml CHANGELOG.md', { stdio: 'inherit' });
   const messagePath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gratitude-release-')), 'message.txt');
   fs.writeFileSync(messagePath, message);
   // --cleanup=verbatim keeps the "### Fixed" headings, which git would otherwise drop as comments

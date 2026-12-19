@@ -1,19 +1,17 @@
-import { callable, sleep, type BrowserViewCreateOptions, type BrowserViewPopup } from '@steambrew/client';
+import { sleep, type BrowserViewCreateOptions, type BrowserViewPopup } from 'millennium';
 import { log, logError } from '../../lib/logger';
+import { isTruthy } from '../utils/truthy';
 import { GIFT_METHOD } from '../../lib/client-licenses';
 import { GIFT_HISTORY_CUTOFF } from '../../lib/gift-history-search';
 import { loadClientLicenses } from './clientlicenses';
 import { applyGiftHistory } from './gifthistory';
+import { fromBackendJson } from '../../lib/backend-json';
 
 // Searches the Community inventory history for who sent older gifts, in a hidden browser view, so
 // nobody has to sit and watch it. The webkit script does the search (webkit/index.tsx) and reports
 // each step to the backend; this starts it once per session when there's something to find, and
 // closes the view when it finishes, fails, or stops making progress.
 
-const getGiftHistory = callable<[{ steamUserID: string }], string>('GetGiftHistory');
-const getGiftSearchStatus = callable<[{ steamUserID: string }], string>('GetGiftSearchStatus');
-const hasUserConsented = callable<[{ steamUserID: string }], boolean | string>('HasUserConsented');
-const setGiftSearchStatus = callable<[{ statusJson: string; steamUserID: string }], boolean | string>('SetGiftSearchStatus');
 
 const SEARCH_URL = 'https://steamcommunity.com/my/inventoryhistory/?l=english&gratitude_import=1&gratitude_background=1';
 // A search that failed (the page was signed out, Steam was busy) is tried again this much later,
@@ -43,7 +41,7 @@ export function isGifterSearchRunning(): boolean {
 
 async function readStatus(steamUserID: string): Promise<SearchStatus> {
 	try {
-		return JSON.parse((await getGiftSearchStatus({ steamUserID })) || '{}') as SearchStatus;
+		return fromBackendJson<SearchStatus>(await backend.GetGiftSearchStatus(steamUserID)) ?? {};
 	} catch {
 		return {};
 	}
@@ -53,8 +51,8 @@ async function readStatus(steamUserID: string): Promise<SearchStatus> {
 // read that was cut short (it saved a resume point) hasn't finished.
 async function searchedBefore(steamUserID: string): Promise<boolean> {
 	try {
-		const raw = await getGiftHistory({ steamUserID });
-		const saved = raw && raw !== '{}' ? (JSON.parse(raw) as { updatedAt?: number; resumeTime?: number }) : null;
+		const raw = await backend.GetGiftHistory(steamUserID);
+		const saved = fromBackendJson<{ updatedAt?: number; resumeTime?: number }>(raw);
 		return !!saved?.updatedAt && !saved.resumeTime;
 	} catch {
 		return false;
@@ -103,7 +101,7 @@ export async function runHiddenGifterSearch(steamUserID: string): Promise<boolea
 	running = true;
 	try {
 		// Clears the last search's result, so it isn't read as this one's
-		await setGiftSearchStatus({ statusJson: JSON.stringify({ state: 'running', step: 'opening' }), steamUserID }).catch(() => false);
+		await backend.SetGiftSearchStatus(JSON.stringify({ state: 'running', step: 'opening' }), steamUserID).catch(() => false);
 		hidden.view.LoadURL(`${SEARCH_URL}&gratitude_user=${encodeURIComponent(steamUserID)}`);
 		log('Gifter search: started in the background.');
 		// No limit on the total time; only a search that stops making progress is given up on
@@ -144,8 +142,8 @@ export function startBackgroundGifterSearch(steamUserID: string) {
 		await sleep(START_DELAY_MS);
 		for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
 			if (attempt > 1) await sleep(RETRY_DELAY_MS);
-			const consented = await hasUserConsented({ steamUserID }).catch(() => false);
-			if (consented !== true && consented !== 'true') return;
+			const consented = await backend.HasUserConsented(steamUserID).catch(() => false);
+			if (!isTruthy(consented)) return;
 			if (await searchedBefore(steamUserID)) return;
 			if (await searchInProgress(steamUserID)) continue;
 			if (!(await hasOldGifts(steamUserID))) return;

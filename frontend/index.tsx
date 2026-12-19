@@ -1,10 +1,10 @@
-import { IconsModule, definePlugin, Field, DialogButton, ToggleField, callable } from '@steambrew/client';
+import { IconsModule, definePlugin, Field, DialogButton, ToggleField } from 'millennium';
 import { applyGiftHistory } from './injection/gifthistory';
 import { isGifterSearchRunning, startBackgroundGifterSearch } from './injection/historysearch';
 import { openInMainWindow } from './utils/openInSteam';
 import { t, uiLanguage } from './i18n';
 import { log, logError, logDebug } from '../lib/logger';
-import { injectionEngine } from './lib/framework/InjectionEngine';
+import { injectionEngine } from '../lib/framework/InjectionEngine';
 import { GiftBadge } from './components/GiftBadge';
 import { isTruthy } from './utils/truthy';
 import { gameLicenseCache } from './injection/gamelicensecache';
@@ -18,12 +18,9 @@ import { getCurrentAccountID } from '../lib/steamid';
 import { POPUPS, SELECTORS } from './types';
 import { detectAppId, detectGameName } from './utils/dom';
 import { useSettings } from './settings';
+import { fromBackendJson } from '../lib/backend-json';
 
 // Declare backend functions
-const isGameLicenseCachePopulated = callable<[{ steamUserID: string }], boolean>('IsGameLicenseCachePopulated');
-const getAllCacheEntries = callable<[{ steamUserID: string }], string>('GetGameLicenseData');
-const hasUserConsented = callable<[{ steamUserID: string }], boolean | string>('HasUserConsented');
-const setConsent = callable<[{ steamUserID: string, consent: boolean }], boolean>('SetConsent');
 const SettingsContent = () => {
 	const steamUserID = getCurrentAccountID() || '';
 	const [isLoading, setIsLoading] = useState(true);
@@ -35,15 +32,15 @@ const SettingsContent = () => {
 	const [settings, setSetting] = useSettings(steamUserID);
 
 	useEffect(() => {
-		hasUserConsented({ steamUserID }).then((consented) => {
-			setHasConsent(consented === true || consented === 'true');
+		backend.HasUserConsented(steamUserID).then((consented) => {
+			setHasConsent(isTruthy(consented));
 		}).catch(error => {
 			logError('Error checking consent in settings:', error);
 		});
 	}, [steamUserID]);
 
 	const checkCache = async () => {
-		return await isGameLicenseCachePopulated({ steamUserID: getCurrentAccountID() || '' }).then((populated) => {
+		return await backend.IsGameLicenseCachePopulated(getCurrentAccountID() || '').then((populated) => {
 			log('Response from IsGameLicenseCachePopulated:', populated);
 			return populated;
 		}).catch((error) => {
@@ -55,8 +52,8 @@ const SettingsContent = () => {
 	const updateEntryCount = async () => {
 		try {
 			const steamID = getCurrentAccountID() || '';
-			const data = await getAllCacheEntries({ steamUserID: steamID });
-			const entries = data ? JSON.parse(data) : {};
+			const data = await backend.GetGameLicenseData(steamID);
+			const entries = fromBackendJson(data) ?? {};
 			if (entries.byName) {
 				setLicenseCount(Object.keys(entries.byName).length);
 			} else {
@@ -119,7 +116,7 @@ const SettingsContent = () => {
 					<DialogButton onClick={async (event: React.MouseEvent<HTMLElement>) => {
 						const button = event.currentTarget;
 						try {
-							await setConsent({ steamUserID, consent: true });
+							await backend.SetConsent(true, steamUserID);
 							setHasConsent(true);
 							void loadClientLicenses(steamUserID, true);
 							openInMainWindow('https://store.steampowered.com/?gratitude_sync=1', button);
@@ -226,9 +223,9 @@ async function onPopupCreation(popup: SteamPopup) {
 					logError('Could not resolve current Steam User ID during popup creation.');
 					return;
 				}
-				const userConsented = await hasUserConsented({ steamUserID: currentUserID });
+				const userConsented = await backend.HasUserConsented(currentUserID);
 				logDebug('RAW IPC RETURN hasUserConsented:', JSON.stringify(userConsented), 'type:', typeof userConsented);
-				if (userConsented === null || userConsented === undefined || userConsented === 'null') {
+				if (userConsented === null || userConsented === undefined) {
 					// During startup Steam's main window can drop the modal, either before it renders or
 					// when it moves to the Library. Check it appeared, watch it for a minute, and show it
 					// again with longer waits if it vanished without an answer.

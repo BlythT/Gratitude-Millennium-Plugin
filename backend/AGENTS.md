@@ -8,14 +8,16 @@ Primary file:
 
 - `main.lua`
 
-Runtime data files stored here:
+Runtime data files, kept in `<Steam>/millennium/data/gratitude/` (see `lib/data_dir.lua`):
 
 - `gratitude_cache.json`
 - `gratitude_consent.json`
 - `gratitude_friends.json`
 - `gratitude_givers.json`
+- `gratitude_gift_history.json`
+- `gratitude_settings.json`
 
-These JSON files are runtime state, not source files. Avoid editing or deleting them unless the task explicitly requires it.
+These JSON files are runtime state, not source files. Avoid editing or deleting them unless the task explicitly requires it. The plugin is packed into one `.star` file, so it has no backend folder at runtime and `utils.get_backend_path()` is empty.
 
 ## Responsibilities
 
@@ -34,16 +36,11 @@ These JSON files are runtime state, not source files. Avoid editing or deleting 
 - Keep giver and friends data isolated per Steam account.
 - Native file access belongs here, not in `frontend/` or `webkit/`.
 
-## Callable Gotcha
+## Functions Called From The Frontend And Webkit
 
-Millennium Lua backend callables with multiple parameters can be easy to misread during marshaling.
-
-Repo-specific rule:
-
-- Do not trust the written object literal order in frontend code.
-- Multi-field payloads have been observed to reach Lua in key order.
-- Verify the actual received values with logs before changing signatures.
-- This has already affected giver methods like `GetGiverData` and `DeleteGiverData`.
+- Mark each one `---@ffi`, with a `---@param` line per parameter and a `---@return` line. The compiler fails the build when the frontend or webkit calls a function that isn't marked, and writes the TypeScript types for `backend` from these lines.
+- A returned string of JSON reaches the caller already parsed. Callers read it with `fromBackendJson` (`lib/backend-json.ts`).
+- Arguments arrive in the order the Lua function declares them. Most are strings, so the type check won't catch two of them swapped.
 
 ## Working Safely
 
@@ -54,7 +51,8 @@ Repo-specific rule:
 
 ## Verification
 
-- Run `npm run build` for TypeScript-side safety after backend callable changes.
+- Run `npm run build` and `npm run type-check` after changing a function the frontend or webkit calls.
+- Run `npm run test:lua` for the modules in `lib/`.
 - For backend behavior, verify through manual plugin flows in Steam:
   - consent save/load
   - cache clear and repopulate

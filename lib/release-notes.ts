@@ -65,3 +65,20 @@ export function prepareChangelog(changelog: string, version: string, date: strin
 export function releaseCommitMessage(pluginName: string, version: string, notes: string): string {
 	return `${pluginName} v${version}\n\n${notes}\n`;
 }
+
+// millennium.toml with the [plugin] table's version set. Only that table's version line changes.
+export function setPluginVersion(config: string, version: string): string {
+	const newline = config.includes('\r\n') ? '\r\n' : '\n';
+	const lines = config.split(/\r?\n/);
+	let table = '';
+	for (let i = 0; i < lines.length; i++) {
+		const header = lines[i].match(/^\s*\[([^\]]+)\]\s*$/);
+		if (header) {
+			table = header[1].trim();
+		} else if (table === 'plugin' && /^\s*version\s*=/.test(lines[i])) {
+			lines[i] = `version = "${version}"`;
+			return lines.join(newline);
+		}
+	}
+	throw new Error('millennium.toml has no version in its [plugin] table.');
+}

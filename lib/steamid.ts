@@ -25,6 +25,38 @@ export function accountIDToSteamID64(accountID: string | number): string {
 }
 
 /**
+ * The signed-in user's Account ID (32-bit) as a Store or Community page's HTML states it, or null
+ * when the page is signed out. The webkit script runs in an isolated world, where it shares the
+ * page's document but not the page's variables (g_steamID, g_AccountID), so it reads what the
+ * page wrote into the document: the Store's config element, or the inline script that sets those
+ * variables.
+ */
+export function accountIDFromDocument(doc: Pick<Document, 'getElementById' | 'scripts'> | undefined): string | null {
+  if (!doc) return null;
+  try {
+    const userInfo = doc.getElementById('application_config')?.getAttribute('data-userinfo');
+    if (userInfo) {
+      const info = JSON.parse(userInfo) as { logged_in?: boolean; accountid?: number | string; steamid?: string };
+      if (info.logged_in === false) return null;
+      if (info.accountid && /^\d+$/.test(String(info.accountid))) return String(info.accountid);
+      if (info.steamid && /^\d{17}$/.test(info.steamid)) return steamID64ToAccountID(info.steamid);
+    }
+  } catch {
+    // Not the JSON it used to be; try the inline scripts
+  }
+  for (let i = 0; i < doc.scripts.length; i++) {
+    const script = doc.scripts[i];
+    if (script.src) continue;
+    const text = script.textContent ?? '';
+    const steamID = text.match(/\bg_steamID\s*=\s*"(\d{17})"/);
+    if (steamID) return steamID64ToAccountID(steamID[1]);
+    const accountID = text.match(/\bg_AccountID\s*=\s*(\d+)\s*;/);
+    if (accountID && accountID[1] !== '0') return accountID[1];
+  }
+  return null;
+}
+
+/**
  * Get the current user's Account ID (32-bit)
  * Works in both main window and webkit contexts
  * Returns null if not available
@@ -55,6 +87,13 @@ export function getCurrentAccountID(): string | null {
     if (accountID) {
       log('[SteamID] Got Account ID from g_AccountID:', accountID);
       return accountID.toString();
+    }
+
+    // Method 4: the page's HTML (webkit, which can't see the page's variables)
+    const documentAccountID = accountIDFromDocument(typeof document !== 'undefined' ? document : undefined);
+    if (documentAccountID) {
+      log('[SteamID] Got Account ID from the page document:', documentAccountID);
+      return documentAccountID;
     }
 
     log('[SteamID] Account ID not available from any source');
@@ -93,6 +132,12 @@ export function getCurrentSteamID64(): string | null {
       const steamID64 = accountIDToSteamID64(accountID);
       log('[SteamID] Got SteamID64 from g_AccountID:', accountID, '→', steamID64);
       return steamID64;
+    }
+
+    // Method 4: the page's HTML (webkit, which can't see the page's variables)
+    const documentAccountID = accountIDFromDocument(typeof document !== 'undefined' ? document : undefined);
+    if (documentAccountID) {
+      return accountIDToSteamID64(documentAccountID);
     }
 
     log('[SteamID] SteamID64 not available from any source');

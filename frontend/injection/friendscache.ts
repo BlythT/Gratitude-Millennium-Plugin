@@ -1,19 +1,13 @@
-import { callable } from '@steambrew/client';
 import { CacheManager } from './CacheManager';
 import type { FriendRecord, FriendsCacheSnapshot } from '../types';
 import { isTruthy } from '../utils/truthy';
 import { friendRecordsFromClient, type ClientFriend } from '../../lib/client-friends';
 import { log } from '../../lib/logger';
+import { fromBackendJson } from '../../lib/backend-json';
 
-const getFriendsCache = callable<[{ steamUserID: string }], string>('GetFriendsCache');
-const clearFriendsCacheBackend = callable<[{ steamUserID: string }], boolean>('ClearFriendsCache');
 
-function normalizeSnapshot(payload: string): FriendsCacheSnapshot | null {
-	if (!payload || payload === '{}') {
-		return null;
-	}
-
-	const parsed = JSON.parse(payload) as Partial<FriendsCacheSnapshot>;
+function normalizeSnapshot(payload: unknown): FriendsCacheSnapshot | null {
+	const parsed = fromBackendJson<Partial<FriendsCacheSnapshot>>(payload);
 	if (!parsed || !Array.isArray(parsed.friends)) {
 		return null;
 	}
@@ -44,7 +38,7 @@ function clientFriends(): ClientFriend[] {
 export const friendsCache = new CacheManager<FriendsCacheSnapshot>(
 	'Friends',
 	async (steamUserID) => {
-		const scraped = normalizeSnapshot(await getFriendsCache({ steamUserID }).catch(() => ''));
+		const scraped = normalizeSnapshot(await backend.GetFriendsCache(steamUserID).catch(() => ''));
 		const profileUrls = new Map((scraped?.friends ?? []).filter((f) => f.profileUrl).map((f) => [f.steamID64, f.profileUrl as string]));
 		const fromClient = friendRecordsFromClient(clientFriends(), profileUrls);
 		if (fromClient.length) {
@@ -62,7 +56,7 @@ export const friendsCache = new CacheManager<FriendsCacheSnapshot>(
 		return scraped;
 	},
 	async (steamUserID) => {
-		const success = await clearFriendsCacheBackend({ steamUserID });
+		const success = await backend.ClearFriendsCache(steamUserID);
 		return isTruthy(success);
 	}
 );

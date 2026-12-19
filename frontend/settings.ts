@@ -1,6 +1,6 @@
-import { callable } from '@steambrew/client';
 import { useEffect, useState } from 'react';
 import { logError } from '../lib/logger';
+import { fromBackendJson } from '../lib/backend-json';
 
 export type GratitudeSettings = {
 	showFriendPickerSteamUrl: boolean;
@@ -12,8 +12,6 @@ export const DEFAULT_SETTINGS: GratitudeSettings = {
 	playSound: true,
 };
 
-const getUiSettings = callable<[{ steamUserID: string }], string>('GetUiSettings');
-const setUiSettings = callable<[{ payloadJson: string }], boolean>('SetUiSettings');
 
 type SettingsKey = keyof GratitudeSettings;
 
@@ -52,8 +50,8 @@ class SettingsCache {
 		}
 
 		try {
-			const payload = await getUiSettings({ steamUserID });
-			const parsed = payload ? JSON.parse(payload) : {};
+			const payload = await backend.GetUiSettings(steamUserID);
+			const parsed = fromBackendJson(payload) ?? {};
 			const settings = normalizeSettings(parsed);
 			this.cache.set(steamUserID, { settings, isLoaded: true });
 			return settings;
@@ -75,12 +73,10 @@ class SettingsCache {
 		this.cache.set(steamUserID, { settings: nextSettings, isLoaded: true });
 
 		try {
-			return await setUiSettings({
-				payloadJson: JSON.stringify({
+			return await backend.SetUiSettings(JSON.stringify({
 					steamUserID,
 					settings: nextSettings,
-				}),
-			});
+				}));
 		} catch (error) {
 			logError(`Error saving UI settings for user ${steamUserID}:`, error);
 			this.cache.set(steamUserID, { settings: currentSettings, isLoaded: true });

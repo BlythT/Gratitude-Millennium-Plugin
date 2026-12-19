@@ -1,12 +1,11 @@
-import { callable } from '@steambrew/client';
 import { log, logError } from '../../lib/logger';
+import { isTruthy } from '../utils/truthy';
 import { parseLicensesPrint, type ClientLicense } from '../../lib/client-licenses';
 
 // Reads the Steam client's license list (see lib/client-licenses.ts) by running its console
 // command licenses_print and collecting the output. Kept in memory only, and only read for an
 // account that allowed Gratitude to read its license history, like the licenses page sync.
 
-const hasUserConsented = callable<[{ steamUserID: string }], boolean | string>('HasUserConsented');
 
 // The output has no end marker; it's complete once it has been quiet this long
 const QUIET_MS = 500;
@@ -72,8 +71,8 @@ export function loadClientLicenses(steamUserID: string, force = false): Promise<
 	if (loading) return loading;
 	loading = (async () => {
 		try {
-			const consent = await hasUserConsented({ steamUserID });
-			if (consent !== true && consent !== 'true') return licenses;
+			const consent = await backend.HasUserConsented(steamUserID);
+			if (!isTruthy(consent)) return licenses;
 			const text = await captureLicensesPrint();
 			const parsed = text ? parseLicensesPrint(text) : [];
 			if (!parsed.length) return licenses;

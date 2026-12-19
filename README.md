@@ -68,12 +68,13 @@ Or:
 1.  **Manual install fallback:**
     * Click the **Releases** section on the right side of this repository.
     * Under the latest version, look for the **Assets** dropdown.
-    * Download the file named `gratitude-for-millenium-<version>.zip`.
+    * Download the file named `gratitude.star`.
 2.  **Locate Plugins Directory:**
     * Go to the `millennium\plugins` folder in your Steam installation (often `C:\Program Files (x86)\Steam\millennium\plugins`).
     * *Note: This folder is only created after Millennium has been installed and run for the first time.*
-3.  **Extract:**
-    * Extract the contents of the ZIP file into a new folder within that `plugins` directory.
+3.  **Copy:**
+    * Put `gratitude.star` in that `plugins` directory.
+    * **Upgrading from 1.4.3 or earlier?** There will be a `gratitude` folder in `plugins`. Close Steam and delete the `plugin.json` file inside that folder before you start Steam again. Steam does not start properly with both the old folder and the new file installed. Gratitude copies your gifters and notes out of the old folder the first time it starts, and after that you can delete the folder.
 4.  **Restart Steam (if it was open):**
     * Once Steam restarts, Millennium will load the plugin but it still needs to be enabled.
 5.  **Enable the Plugin:**

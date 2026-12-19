@@ -3,19 +3,48 @@ local millennium = require("millennium")
 local json = require("json")
 local io = require("io")
 local fs = require("fs")
-local utils = require("utils")
 
 local JsonStore = require("lib.JsonStore")
 local json_guard = require("lib.json_guard")
 local cache_merger = require("lib.cache_merger")
-local browser_hooks = require("lib.browser_hooks")
+local data_dir = require("lib.data_dir")
 
-local cacheStore = JsonStore.new("gratitude_cache.json", "Game license cache")
-local consentStore = JsonStore.new("gratitude_consent.json", "Consent state")
-local giverStore = JsonStore.new("gratitude_givers.json", "Giver store")
-local friendsStore = JsonStore.new("gratitude_friends.json", "Friends cache")
-local settingsStore = JsonStore.new("gratitude_settings.json", "Settings store")
-local giftHistoryStore = JsonStore.new("gratitude_gift_history.json", "Gift history")
+local DATA_DIR = data_dir.path(millennium, fs)
+local STORE_FILES = {
+    cache = "gratitude_cache.json",
+    consent = "gratitude_consent.json",
+    givers = "gratitude_givers.json",
+    friends = "gratitude_friends.json",
+    settings = "gratitude_settings.json",
+    gift_history = "gratitude_gift_history.json",
+}
+
+local cacheStore = JsonStore.new(DATA_DIR, STORE_FILES.cache, "Game license cache")
+local consentStore = JsonStore.new(DATA_DIR, STORE_FILES.consent, "Consent state")
+local giverStore = JsonStore.new(DATA_DIR, STORE_FILES.givers, "Giver store")
+local friendsStore = JsonStore.new(DATA_DIR, STORE_FILES.friends, "Friends cache")
+local settingsStore = JsonStore.new(DATA_DIR, STORE_FILES.settings, "Settings store")
+local giftHistoryStore = JsonStore.new(DATA_DIR, STORE_FILES.gift_history, "Gift history")
+
+-- Makes the data folder and, the first time a packed Gratitude runs, copies in the files an
+-- unpacked install (up to v1.4.3) kept in its own folder. See lib/data_dir.lua.
+local function prepare_data_dir()
+    local ok, err = pcall(function()
+        fs.create_directories(DATA_DIR)
+        local filenames = {}
+        for _, filename in pairs(STORE_FILES) do
+            filenames[#filenames + 1] = filename
+        end
+        table.sort(filenames)
+        local copied = data_dir.adopt_legacy_files(fs, logger, DATA_DIR, data_dir.legacy_dirs(millennium, fs, os.getenv), filenames)
+        if copied > 0 then
+            logger:info("Copied " .. copied .. " data file(s) from the earlier install to " .. DATA_DIR)
+        end
+    end)
+    if not ok then
+        logger:error("Couldn't prepare the data folder " .. DATA_DIR .. ": " .. tostring(err))
+    end
+end
 
 -- Global caches (in-memory)
 local GameLicenseCache = {}
@@ -237,8 +266,10 @@ local function normalize_settings_payload(decodedPayload)
 end
 
 -- Function to be called from frontend to set license data
--- @param licenseData string - JSON string of license data array ([]{date, item, acquisition})
--- @param steamUserID string - Steam ID of the user
+---@ffi
+---@param licenseData string
+---@param steamUserID string
+---@return boolean
 function SetGameLicenseData(licenseData, steamUserID)
     assert(type(licenseData) == "string", "licenseData must be a string")
     assert(type(steamUserID) == "string", "steamUserID must be a string")
@@ -294,6 +325,9 @@ function SetGameLicenseData(licenseData, steamUserID)
 end
 
 -- Retrieve entire license cache as JSON (for specific user)
+---@ffi
+---@param steamUserID string
+---@return string
 function GetGameLicenseData(steamUserID)
     assert(type(steamUserID) == "string", "steamUserID must be a string")
 
@@ -308,6 +342,9 @@ end
 
 -- The license count from the last sync that finished and was saved, or 0 when there isn't one.
 -- The webkit compares it with the Store's count to skip an unchanged library.
+---@ffi
+---@param steamUserID string
+---@return number
 function GetCompletedLicenseCount(steamUserID)
     assert(type(steamUserID) == "string", "steamUserID must be a string")
 
@@ -320,6 +357,9 @@ end
 
 -- Check if the license cache is populated (for specific user)
 -- Used by frontend to distinguish between empty cache and cache misses
+---@ffi
+---@param steamUserID string
+---@return boolean
 function IsGameLicenseCachePopulated(steamUserID)
     assert(type(steamUserID) == "string", "steamUserID must be a string")
 
@@ -342,6 +382,9 @@ function IsGameLicenseCachePopulated(steamUserID)
 end
 
 -- Clear cache entries for a specific user (both in-memory and on disk)
+---@ffi
+---@param steamUserID string
+---@return boolean
 function ClearCache(steamUserID)
     assert(type(steamUserID) == "string", "steamUserID must be a string")
     logger:info("ClearCache called for Steam ID: " .. steamUserID)
@@ -354,6 +397,10 @@ function ClearCache(steamUserID)
 end
 
 -- Store user consent decision (called from frontend)
+---@ffi
+---@param consent boolean
+---@param steamUserID string
+---@return boolean
 function SetConsent(consent, steamUserID)
     assert(type(consent) == "boolean", "consent must be a boolean")
     assert(type(steamUserID) == "string", "steamUserID must be a string")
@@ -377,6 +424,9 @@ end
 
 -- Check if user has already given consent
 -- Returns nil if user hasn't been asked yet, true/false if they have
+---@ffi
+---@param steamUserID string
+---@return boolean|nil
 function HasUserConsented(steamUserID)
     assert(type(steamUserID) == "string", "steamUserID must be a string")
 
@@ -394,6 +444,10 @@ function HasUserConsented(steamUserID)
     return nil
 end
 
+---@ffi
+---@param licenseKey string
+---@param steamUserID string
+---@return string
 function GetGiverData(licenseKey, steamUserID)
     assert(type(licenseKey) == "string", "licenseKey must be a string")
     assert(type(steamUserID) == "string", "steamUserID must be a string")
@@ -412,6 +466,9 @@ function GetGiverData(licenseKey, steamUserID)
     return json.encode(accountStore[licenseKey])
 end
 
+---@ffi
+---@param steamUserID string
+---@return string
 function GetAllGiverData(steamUserID)
     assert(type(steamUserID) == "string", "steamUserID must be a string")
 
@@ -424,6 +481,10 @@ function GetAllGiverData(steamUserID)
     return json.encode(GiverStore[steamUserID])
 end
 
+---@ffi
+---@param payloadJson string
+---@param steamUserID string
+---@return boolean
 function UpsertGiverData(payloadJson, steamUserID)
     assert(type(payloadJson) == "string", "payloadJson must be a string")
     assert(type(steamUserID) == "string", "steamUserID must be a string")
@@ -461,6 +522,10 @@ function UpsertGiverData(payloadJson, steamUserID)
     return true
 end
 
+---@ffi
+---@param licenseKey string
+---@param steamUserID string
+---@return boolean
 function DeleteGiverData(licenseKey, steamUserID)
     assert(type(licenseKey) == "string", "licenseKey must be a string")
     assert(type(steamUserID) == "string", "steamUserID must be a string")
@@ -500,6 +565,9 @@ function DeleteGiverData(licenseKey, steamUserID)
     return true
 end
 
+---@ffi
+---@param steamUserID string
+---@return string
 function GetFriendsCache(steamUserID)
     assert(type(steamUserID) == "string", "steamUserID must be a string")
 
@@ -511,6 +579,9 @@ function GetFriendsCache(steamUserID)
     return json.encode(FriendsCacheStore[steamUserID])
 end
 
+---@ffi
+---@param steamUserID string
+---@return boolean
 function HasFriendsCache(steamUserID)
     assert(type(steamUserID) == "string", "steamUserID must be a string")
 
@@ -522,6 +593,10 @@ function HasFriendsCache(steamUserID)
     return FriendsCacheStore[steamUserID] ~= nil
 end
 
+---@ffi
+---@param friendsJson string
+---@param steamUserID string
+---@return boolean
 function SetFriendsCache(friendsJson, steamUserID)
     assert(type(friendsJson) == "string", "friendsJson must be a string")
     assert(type(steamUserID) == "string", "steamUserID must be a string")
@@ -587,6 +662,10 @@ local function normalize_history_gifts(decoded)
     return gifts
 end
 
+---@ffi
+---@param historyJson string
+---@param steamUserID string
+---@return boolean
 function SetGiftHistory(historyJson, steamUserID)
     assert(type(historyJson) == "string", "historyJson must be a string")
     assert(type(steamUserID) == "string", "steamUserID must be a string")
@@ -631,6 +710,10 @@ end
 
 -- Records the App IDs the frontend has filled in a gifter for from the history, so each is filled
 -- at most once. appIdsJson: a JSON list of App IDs.
+---@ffi
+---@param appIdsJson string
+---@param steamUserID string
+---@return boolean
 function MarkGiftHistoryFilled(appIdsJson, steamUserID)
     assert(type(appIdsJson) == "string", "appIdsJson must be a string")
     assert(type(steamUserID) == "string", "steamUserID must be a string")
@@ -660,6 +743,9 @@ function MarkGiftHistoryFilled(appIdsJson, steamUserID)
     return save_gift_history_to_file()
 end
 
+---@ffi
+---@param steamUserID string
+---@return string
 function GetGiftHistory(steamUserID)
     assert(type(steamUserID) == "string", "steamUserID must be a string")
     if steamUserID == "" or not GiftHistoryStore[steamUserID] then
@@ -673,6 +759,10 @@ end
 -- progress. statusJson: { state = "running" | "done" | "failed", step = string }
 local GiftSearchStatus = {}
 
+---@ffi
+---@param statusJson string
+---@param steamUserID string
+---@return boolean
 function SetGiftSearchStatus(statusJson, steamUserID)
     assert(type(statusJson) == "string", "statusJson must be a string")
     assert(type(steamUserID) == "string", "steamUserID must be a string")
@@ -692,11 +782,17 @@ function SetGiftSearchStatus(statusJson, steamUserID)
     return true
 end
 
+---@ffi
+---@param steamUserID string
+---@return string
 function GetGiftSearchStatus(steamUserID)
     assert(type(steamUserID) == "string", "steamUserID must be a string")
     return json.encode(GiftSearchStatus[steamUserID] or {})
 end
 
+---@ffi
+---@param steamUserID string
+---@return boolean
 function ClearFriendsCache(steamUserID)
     assert(type(steamUserID) == "string", "steamUserID must be a string")
 
@@ -715,6 +811,9 @@ function ClearFriendsCache(steamUserID)
     return true
 end
 
+---@ffi
+---@param steamUserID string
+---@return string
 function GetUiSettings(steamUserID)
     assert(type(steamUserID) == "string", "steamUserID must be a string")
 
@@ -726,6 +825,9 @@ function GetUiSettings(steamUserID)
     return json.encode(SettingsStore[steamUserID] or {})
 end
 
+---@ffi
+---@param payloadJson string
+---@return boolean
 function SetUiSettings(payloadJson)
     assert(type(payloadJson) == "string", "payloadJson must be a string")
 
@@ -759,6 +861,8 @@ end
 local function on_load()
     print("Gratitude plugin loaded")
 
+    prepare_data_dir()
+
     -- Load existing cache and consent data from disk
     load_cache_from_file()
     load_consent_from_file()
@@ -766,15 +870,6 @@ local function on_load()
     load_friends_from_file()
     load_settings_from_file()
     load_gift_history_from_file()
-
-    -- Below Millennium 3.3.0, Store and Community pages only get our webkit script when a hook matches
-    -- them. From 3.3.0 Millennium injects there itself, and these empty-path hooks would leave those
-    -- pages loading forever. See lib/browser_hooks.lua.
-    if browser_hooks.needs_browser_hooks(millennium) then
-        logger:info("Registering Store and Community browser hooks for this Millennium version")
-        millennium.add_browser_js("", ".*store\\.steampowered\\.com.*")
-        millennium.add_browser_js("", ".*steamcommunity\\.com.*")
-    end
 
     logger:info("Gratitude plugin loaded with Millennium version " .. millennium.version())
     millennium.ready()

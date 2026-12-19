@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { prepareChangelog, releaseCommitMessage } from './release-notes';
+import { prepareChangelog, releaseCommitMessage, setPluginVersion } from './release-notes';
 
 const CHANGELOG = `# Changelog
 
@@ -76,5 +76,23 @@ describe('prepareChangelog', () => {
 describe('releaseCommitMessage', () => {
 	it('is a title line, a blank line, then the notes', () => {
 		expect(releaseCommitMessage('Gratitude', '1.4.3', '### Fixed\n\n- One.')).toBe('Gratitude v1.4.3\n\n### Fixed\n\n- One.\n');
+	});
+});
+
+describe('setPluginVersion', () => {
+	const CONFIG = '[plugin]\nid = "gratitude"\nversion = "1.4.3"\n\n[compiler]\nstarlight_version = "1.1.7"\nversion = "9"\n';
+
+	it("sets the [plugin] table's version and nothing else", () => {
+		expect(setPluginVersion(CONFIG, '1.5.0')).toBe(CONFIG.replace('version = "1.4.3"', 'version = "1.5.0"'));
+	});
+
+	it('keeps Windows line endings', () => {
+		const result = setPluginVersion(CONFIG.replace(/\n/g, '\r\n'), '1.5.0');
+		expect(result).toContain('version = "1.5.0"\r\n');
+		expect(/[^\r]\n/.test(result)).toBe(false);
+	});
+
+	it('fails when the [plugin] table has no version', () => {
+		expect(() => setPluginVersion('[plugin]\nid = "gratitude"\n\n[compiler]\nversion = "9"\n', '1.5.0')).toThrow('no version');
 	});
 });

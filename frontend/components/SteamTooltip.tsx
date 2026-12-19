@@ -1,5 +1,5 @@
 import React from 'react';
-import { findModuleDetailsByExport } from '@steambrew/client';
+import { findModuleDetailsByExport } from 'millennium';
 import { log } from '../../lib/logger';
 
 let Tooltip: React.ComponentType<any> | null = null;

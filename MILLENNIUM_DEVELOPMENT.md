@@ -36,16 +36,18 @@ The **`SharedJSContext`** is the headless execution container of the Steam Clien
 
 ---
 
-## 4. Millennium Developer SDK Packages
+## 4. Starlight: The Plugin Format And Compiler
 
-The plugin framework provides segmented NPM packages targeted at specific runtime contexts:
+Gratitude is a Starlight plugin. One package does the work the four `@steambrew` packages used to:
 
-| Package Name | Executed Context | Purpose & Features |
-| :--- | :--- | :--- |
-| **`@steambrew/client`** | Frontend (Library/Popups) | Provides React UI elements (`Field`, `ToggleField`, `DialogButton`), hooks, icons (`IconsModule`), and the plugin boundary definition (`definePlugin`, `callable`). |
-| **`@steambrew/webkit`** | Webkit (Store/Community) | Provides page-level hooks (`callable`) running in webviews. Designed to work in plain browser pages without React component dependencies. |
-| **`@steambrew/api`** | Multi-Context | Houses generic interface typings, enums, client window control schemas, and lower-level messaging. |
-| **`@steambrew/ttc`** | Build Environment | Compilation toolchain compiler (`millennium-ttc`) used to compile, bundle, and minify source scripts into `.millennium/Dist/`. |
+| Piece | What it is |
+| :--- | :--- |
+| **`millennium.toml`** | The plugin's id, name, version and entry points for the backend, frontend and webkit. |
+| **`@steambrew/starlight`** | The compiler. `starlight pack` bundles everything into one `.star` file, `starlight watch` rebuilds while you work, and `starlight lsp` writes the type files under `.millennium/`. |
+| **`millennium`** | The module the frontend imports React components (`Field`, `ToggleField`, `DialogButton`), icons and `definePlugin` from. It exists only at build time; its types are in `.millennium/lsp/ts`. |
+| **`backend`** | A global in the frontend and webkit with one function per Lua function marked `---@ffi`. Its types are written to `.millennium/types/backend`. |
+
+`npm install` runs `starlight lsp`, so the type files are there before the type check. Starlight needs Millennium 3.4.0 or newer.
 
 ---
 

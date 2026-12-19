@@ -1,4 +1,4 @@
-import { ConfirmModal, DialogLabel, TextField, showModal } from '@steambrew/client';
+import { ConfirmModal, DialogLabel, TextField, showModal } from 'millennium';
 import { t, giftDate as formatDate, uiLanguage } from '../i18n';
 import React, { useEffect, useState, ReactNode } from 'react';
 import { log, logError } from '../../lib/logger';

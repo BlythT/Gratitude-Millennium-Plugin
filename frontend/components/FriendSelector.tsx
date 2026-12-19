@@ -1,4 +1,4 @@
-import { DialogButton, Focusable, TextField, type FocusableProps } from '@steambrew/client';
+import { DialogButton, Focusable, TextField, type FocusableProps } from 'millennium';
 import { t } from '../i18n';
 import React, { useEffect, useRef, useState } from 'react';
 import { friendsCache } from '../injection/friendscache';

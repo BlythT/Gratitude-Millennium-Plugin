@@ -85,24 +85,15 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # The result is dist/gratitude.star, the whole plugin in one file
       - name: Build plugin
-        run: npm run build
+        run: npm run build -- --source-commit "$(git rev-parse HEAD)"
 
-      - name: Package Release
-        run: |
-          mkdir -p gratitude
-          cp -r .millennium gratitude/
-          cp -r backend gratitude/
-          cp plugin.json gratitude/
-          cp LICENSE gratitude/
-          cp README.md gratitude/
-          zip -r "gratitude-for-millenium-$TAG.zip" gratitude
-
-      - name: Keep the zip for the publish job
+      - name: Keep the plugin file for the publish job
         uses: actions/upload-artifact@v4
         with:
-          name: plugin-zip
-          path: gratitude-for-millenium-*.zip
+          name: plugin-star
+          path: dist/gratitude.star
           if-no-files-found: error
 
   publish:
@@ -119,10 +110,10 @@ jobs:
         with:
           ref: ${{ env.TAG }}
 
-      - name: Fetch the zip
+      - name: Fetch the plugin file
         uses: actions/download-artifact@v4
         with:
-          name: plugin-zip
+          name: plugin-star
 
       # The release text is the release commit's message body
       - name: Create GitHub Release
@@ -131,7 +122,7 @@ jobs:
         run: |
           git log -1 --format=%b > release-notes.md
           if [ -s release-notes.md ] && grep -q '[^[:space:]]' release-notes.md; then
-            gh release create "$TAG" "gratitude-for-millenium-$TAG.zip" --title "$TAG" --notes-file release-notes.md
+            gh release create "$TAG" gratitude.star --title "$TAG" --notes-file release-notes.md
           else
-            gh release create "$TAG" "gratitude-for-millenium-$TAG.zip" --title "$TAG" --generate-notes
+            gh release create "$TAG" gratitude.star --title "$TAG" --generate-notes
           fi

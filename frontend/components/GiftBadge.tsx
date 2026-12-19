@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { applyGiftHistory } from '../injection/gifthistory';
 import { t, giftDate, uiLanguage } from '../i18n';
-import { Focusable, type FocusableProps } from '@steambrew/client';
+import { Focusable, type FocusableProps } from 'millennium';
 import { UI_CLASSES, type LicenseMatch } from '../types';
 import { log, logDebug } from '../../lib/logger';
 import confetti from 'canvas-confetti';

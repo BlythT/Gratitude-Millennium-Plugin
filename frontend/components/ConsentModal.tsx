@@ -1,14 +1,13 @@
 import { log, logError } from "../../lib/logger";
 import { t } from '../i18n';
 import { loadClientLicenses } from '../injection/clientlicenses';
-import { showModal, ConfirmModal, callable } from "@steambrew/client";
+import { showModal, ConfirmModal } from "millennium";
 import type { ModalHandle } from "../utils/showWithRetry";
 
-const setConsent = callable<[{ steamUserID: string, consent: boolean }], boolean>('SetConsent');
 
 const enableConsent = async (steamUserID: string) => {
     try {
-        const result = await setConsent({ steamUserID: steamUserID, consent: true });
+        const result = await backend.SetConsent(true, steamUserID);
         if (result) {
             log("User consent stored successfully");
         }
@@ -70,7 +69,7 @@ export const showConsentModal = (steamUserID: string, mainWindow: Window): Modal
                     consentAnswered = true;
                     consentModalWindow?.Close();
                     log("consent modal declined");
-                    setConsent({ steamUserID: steamUserID, consent: false }).catch((error) => {
+                    backend.SetConsent(false, steamUserID).catch((error) => {
                         logError("Error storing consent denial:", error);
                     });
                 }}

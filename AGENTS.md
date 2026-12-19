@@ -23,8 +23,8 @@ graph TD
     subgraph Webkit Context [Steam Web Views Sandbox]
         W[webkit/index.tsx] -->|fetch HTML / Credentials| S[store.steampowered.com/account/licenses]
         W -->|fetch HTML / Credentials| C[steamcommunity.com/my/friends]
-        W -->|callable: SetGameLicenseData| B
-        W -->|callable: SetFriendsCache| B
+        W -->|backend.SetGameLicenseData| B
+        W -->|backend.SetFriendsCache| B
     end
 
     subgraph Backend Context [Host Node/Lua Runner]
@@ -37,7 +37,7 @@ graph TD
     end
 
     subgraph Frontend Context [Steam Client UI Sandbox]
-        F[frontend/index.tsx] -->|callable| B
+        F[frontend/index.tsx] -->|backend.*| B
         F_Obs[frontend/injection/observer.ts] -->|MutationObserver| DOM[Steam Library DOM]
         F_Obs -->|Fuzzy Match| Match[lib/license-matching.js]
         F_Obs -->|DOM Injection| UI[frontend/display/components.ts]
@@ -68,7 +68,7 @@ graph TD
    - `item`: Name of the game or package.
    - `date`: The acquisition date (standardized to `"MMM DD, YYYY"`, e.g., `"Mar 5, 2025"`).
    - `acquisition`: Type of acquisition (filtered specifically for `"Gift/Guest Pass"`).
-4. **Persistence**: Webkit invokes the backend callable `SetGameLicenseData` to parse and write this data to `backend/gratitude_cache.json`.
+4. **Persistence**: Webkit invokes the backend callable `SetGameLicenseData` to parse and write this data to `gratitude_cache.json` in the data folder (see 4.2b).
 
 ### 3.1b Steam Client License List
 The frontend also reads the Steam client's own license list by running the console command `licenses_print` through `SteamClient.Console` ([clientlicenses.ts](frontend/injection/clientlicenses.ts), parsed by [client-licenses.ts](lib/client-licenses.ts)). Each license has its package ID, state, purchase time, payment method ("Guest Pass" for gifts) and App IDs, so the badge decides gifted by App ID with no name matching. It's console text, not an API: the parser is strict, Steam cuts app lists off at 32, and anything the list can't answer falls back to the licenses page data. Family Sharing licenses are marked "Borrowed" and ignored. It's read only with consent and kept in memory.
@@ -113,6 +113,9 @@ Since Steam installations can be shared by multiple users, all state data is par
 - `gratitude_friends.json` isolates friends lists per Steam ID.
 - `gratitude_settings.json` houses settings per Steam ID.
 
+### 4.2b Where The Data Files Are
+Gratitude is a Starlight plugin: [millennium.toml](millennium.toml) describes it and the build packs it into one file, `gratitude.star`. A packed plugin has no folder of its own, so the data files are in `<Steam>/millennium/data/gratitude/` ([data_dir.lua](backend/lib/data_dir.lua)). Up to v1.4.3 Gratitude was an unpacked plugin and kept them in `plugins/gratitude/backend/`; on start, any file the data folder doesn't have yet is copied from there. Nothing is removed from the old folder.
+
 ### 4.3 Same-Frame Injection
 Injected components must appear in the same frame as the Steam markup they attach to, with no pop-in. [InjectionEngine.ts](lib/framework/InjectionEngine.ts) therefore sweeps directly in its `MutationObserver` callback, a microtask that runs before the browser paints Steam's change. It doesn't defer to `requestAnimationFrame`: that runs in the hidden SharedJSContext's frame clock and let Steam's row paint 1-2 frames first. It also mounts components inside `flushSync`, because `createRoot().render()` alone schedules the render for a later task. Components read their data synchronously (`getDataSync`), and the caches they read are loaded when the main window opens. `npm run test:badges` measures this per game and fails on pop-in.
 
@@ -121,11 +124,16 @@ Injected components must appear in the same frame as the Steam markup they attac
 ## 5. Development & Coding Gotchas
 
 > [!WARNING]
-> **Millennium Lua Argument Marshalling Gotcha**
-> Lua backend callables exposed in Millennium do **not** guarantee the preservation of TypeScript object literal field order.
-> When passing objects with multiple keys (e.g. `{ licenseKey, steamUserID }`), they may arrive in Lua sorted alphabetically by key name.
-> - **Always verify** marshaled parameters in Lua using logger print statements.
-> - **Best Practice**: Pass arguments as positional lists or wrap them inside JSON-serialized strings when calling backend methods.
+> **Backend Calls Are Positional**
+> A Lua function marked `---@ffi` is called from the frontend and webkit as `backend.Name(a, b)`, with the arguments in the order the Lua function declares them. The compiler writes the TypeScript types for `backend` from the `---@param` and `---@return` lines above each function (`.millennium/types/backend`), so keep those lines right: nearly every parameter is a string, and the type check can't catch two strings passed in the wrong order.
+
+> [!WARNING]
+> **JSON Text From The Backend Arrives Parsed**
+> When a Lua function returns a string of JSON, Millennium gives the frontend and webkit the parsed object, not the string, whatever the generated type says. Read these results with `fromBackendJson` in [backend-json.ts](lib/backend-json.ts), never `JSON.parse`. JSON text passed to Lua as an argument still arrives as a string.
+
+> [!WARNING]
+> **Webkit Runs In An Isolated World**
+> Millennium runs a packed plugin's webkit script in its own world on Store and Community pages. It shares the page's document, `localStorage` and cookies, but not the page's JavaScript variables: `g_steamID`, `g_AccountID` and `g_sessionID` are undefined there. Read what you need from the document instead, as `accountIDFromDocument` in [steamid.ts](lib/steamid.ts) does.
 
 > [!NOTE]
 > **Steam Client DOM Selector Instability**
@@ -139,7 +147,8 @@ Injected components must appear in the same frame as the Steam markup they attac
 ## 6. Directory Map & Code Index
 
 - [MILLENNIUM_DEVELOPMENT.md](MILLENNIUM_DEVELOPMENT.md): Millennium framework development guide, detailing CEF, DevTools setup, and context roles.
-- [backend/main.lua](backend/main.lua): Core backend logic. Exposes callables, runs JSON file operations, and manages lifecycle events.
+- [millennium.toml](millennium.toml): The plugin's id, name, version and entry points, read by the Starlight compiler.
+- [backend/main.lua](backend/main.lua): Core backend logic. Exposes the `---@ffi` functions, runs JSON file operations, and manages lifecycle events.
 - [frontend/index.tsx](frontend/index.tsx): Plugin UI entry point. Registers window popup listeners and setups settings panel hooks.
 - [frontend/injection/observer.ts](frontend/injection/observer.ts): Monitors client UI mutations and triggers fuzzy matching and badge injection.
 - [frontend/display/components.ts](frontend/display/components.ts): Builds HTML elements for the gift badge, missing cache warn banners, and sets up click event animations.
@@ -155,9 +164,9 @@ Injected components must appear in the same frame as the Steam markup they attac
 ## 7. Verification & Build Script Reference
 
 - **Dev Build**: `npm run dev` compiles code for developers with live-reloads.
-- **Prod Build**: `npm run build` runs compilation with minification into `.millennium/Dist/`.
+- **Prod Build**: `npm run build` packs the whole plugin into `dist/gratitude.star`. Copy that file into `<Steam>/millennium/plugins` and restart Steam to try it. Never leave an unpacked `plugins/gratitude` folder beside it: with both installed, Steam didn't finish starting.
 - **Match Testing**: `npm run match:licenses -- --cache backend/gratitude_cache.json --dom path/to/snapshots` tests the matching algorithm against mock HTML pages.
-- **Badge Sweep**: `npm run test:badges -- --cache "<Steam>/millennium/plugins/gratitude/backend/gratitude_cache.json"` opens every gifted game in the running Steam client and checks the badge's text, date, placement and icon alignment, plus a sample of non-gifted and Family Sharing games that must show no badge. It also times each badge against Steam's stats row and fails any badge that appears in a later frame (pop-in); `--max-popin-frames <n>` relaxes that. Frames are only counted while the Steam window is being drawn. It needs Node 22+ and checks the desktop Library; add `--big-picture` to check Big Picture mode instead (it opens Big Picture full screen and closes it after). It exits 1 if any game fails or its page doesn't open. Needs Steam launched with an empty `.cef-enable-remote-debugging` file in the Steam folder (Steam deletes it on each start), which serves DevTools at `127.0.0.1:8080`. See [tools/badge-sweep.mjs](tools/badge-sweep.mjs) for options.
+- **Badge Sweep**: `npm run test:badges -- --cache "<Steam>/millennium/data/gratitude/gratitude_cache.json"` opens every gifted game in the running Steam client and checks the badge's text, date, placement and icon alignment, plus a sample of non-gifted and Family Sharing games that must show no badge. It also times each badge against Steam's stats row and fails any badge that appears in a later frame (pop-in); `--max-popin-frames <n>` relaxes that. Frames are only counted while the Steam window is being drawn. It needs Node 22+ and checks the desktop Library; add `--big-picture` to check Big Picture mode instead (it opens Big Picture full screen and closes it after). It exits 1 if any game fails or its page doesn't open. Needs Steam launched with an empty `.cef-enable-remote-debugging` file in the Steam folder (Steam deletes it on each start), which serves DevTools at `127.0.0.1:8080`. See [tools/badge-sweep.mjs](tools/badge-sweep.mjs) for options.
 - **Language Sweep**: `npm run test:badges:languages -- --cache "<path>"` restarts Steam in Italian, German, Japanese and Russian (`--languages` to change) and runs the badge sweep on the desktop Library and in Big Picture in each. Steam saves the language it's launched with, so the runner reads Steam's language first and restarts Steam in it at the end. Needs Steam running with DevTools to start, and closes any running game. See [tools/language-sweep.mjs](tools/language-sweep.mjs).
 - **Translation Review**: `npm run i18n:review -- --out <file.html>` builds a page with every phrase in every language side by side, the badge as it would read, and automatic flags (missing, left in English, badge label too long, much longer than the English). Use it to review translations outside Steam. The badge sweep expects the badge's label and date in Steam's current language, so `npm run test:badges:languages` checks the translations live.
 - **License List Check**: `npm run test:license-list` runs `licenses_print` in the running Steam client and checks its output still has the format [client-licenses.ts](lib/client-licenses.ts) parses: every license parses, states are familiar, purchase times read, app counts add up. It prints the states, payment methods and how many App IDs gift licenses cover, and exits 1 if the format looks changed. Run it after a Steam update. The badge sweep runs the same check and fails if it does.

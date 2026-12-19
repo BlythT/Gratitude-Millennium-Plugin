@@ -1,19 +1,16 @@
-import { callable } from '@steambrew/client';
 import { log, logError } from '../../lib/logger';
 import { CacheManager } from './CacheManager';
 import { isTruthy } from '../utils/truthy';
 import type { GiverData } from '../types';
+import { fromBackendJson } from '../../lib/backend-json';
 
-const getAllGiverData = callable<[{ steamUserID: string }], string>('GetAllGiverData');
-const upsertGiverData = callable<[{ payloadJson: string; steamUserID: string }], boolean>('UpsertGiverData');
-const deleteGiverData = callable<[{ steamUserID: string; licenseKey: string }], boolean>('DeleteGiverData');
 
 class GiverCache {
 	private manager = new CacheManager<Map<string, GiverData>>(
 		'Giver',
 		async (steamUserID) => {
-			const giverJson = await getAllGiverData({ steamUserID });
-			const giverObject: Record<string, GiverData> = giverJson ? JSON.parse(giverJson) : {};
+			const giverJson = await backend.GetAllGiverData(steamUserID);
+			const giverObject: Record<string, GiverData> = fromBackendJson(giverJson) ?? {};
 			return new Map<string, GiverData>(Object.entries(giverObject));
 		}
 	);
@@ -51,10 +48,7 @@ class GiverCache {
 	async upsert(steamUserID: string, giverData: Omit<GiverData, 'createdAt' | 'updatedAt'>): Promise<boolean> {
 		try {
 			log(`Upserting giver data for user ${steamUserID} and license ${giverData.licenseKey}`);
-			const success = await upsertGiverData({
-				payloadJson: JSON.stringify(giverData),
-				steamUserID,
-			});
+			const success = await backend.UpsertGiverData(JSON.stringify(giverData), steamUserID);
 
 			if (isTruthy(success)) {
 				log(`Upsert succeeded for user ${steamUserID} and license ${giverData.licenseKey}, reloading cache`);
@@ -71,7 +65,7 @@ class GiverCache {
 	async remove(steamUserID: string, licenseKey: string): Promise<boolean> {
 		try {
 			log(`Deleting giver data for user ${steamUserID} and license ${licenseKey}`);
-			const success = await deleteGiverData({ steamUserID, licenseKey });
+			const success = await backend.DeleteGiverData(licenseKey, steamUserID);
 
 			if (isTruthy(success)) {
 				log(`Reloading giver cache from backend after delete for user ${steamUserID}`);

@@ -1,11 +1,8 @@
-import { callable } from '@steambrew/client';
 
 import { CacheManager } from './CacheManager';
 import { isTruthy } from '../utils/truthy';
+import { fromBackendJson } from '../../lib/backend-json';
 
-const isGameLicenseCachePopulated = callable<[{ steamUserID: string }], boolean>('IsGameLicenseCachePopulated');
-const getAllCacheEntries = callable<[{ steamUserID: string }], string>('GetGameLicenseData');
-const clearCacheBackend = callable<[{ steamUserID: string }], boolean>('ClearCache');
 
 export interface GameLicenseEntry {
 	date: string;
@@ -32,7 +29,7 @@ class GameLicenseCache {
 	private manager = new CacheManager<UserLicenseCache>(
 		'GameLicense',
 		async (steamUserID) => {
-			const isPopulated = await isGameLicenseCachePopulated({ steamUserID });
+			const isPopulated = await backend.IsGameLicenseCachePopulated(steamUserID);
 			
 			if (!isTruthy(isPopulated)) {
 				return {
@@ -42,8 +39,8 @@ class GameLicenseCache {
 				};
 			}
 
-			const entriesJson = await getAllCacheEntries({ steamUserID });
-			const dataObj: { byAppId?: Record<string, GameLicenseEntry>; byName?: Record<string, GameLicenseEntry> } = entriesJson ? JSON.parse(entriesJson) : {};
+			const entriesJson = await backend.GetGameLicenseData(steamUserID);
+			const dataObj: { byAppId?: Record<string, GameLicenseEntry>; byName?: Record<string, GameLicenseEntry> } = fromBackendJson(entriesJson) ?? {};
 			
 			let byAppIdMap: Map<string, GameLicenseEntry>;
 			let byNameMap: Map<string, GameLicenseEntry>;
@@ -63,7 +60,7 @@ class GameLicenseCache {
 			};
 		},
 		async (steamUserID) => {
-			const success = await clearCacheBackend({ steamUserID });
+			const success = await backend.ClearCache(steamUserID);
 			return isTruthy(success);
 		}
 	);

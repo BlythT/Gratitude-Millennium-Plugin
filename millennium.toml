@@ -1,0 +1,22 @@
+[plugin]
+id = "gratitude"
+name = "Gratitude - Gifted Games Reminder"
+version = "1.4.3"
+author = "BlythT"
+description = "A plugin for your Steam Library that adds a helpful indicator to games you have been gifted. Gift data updates in the background whenever you open the Steam Store."
+
+[backend]
+entry = "backend/main.lua"
+sources = ["backend/**/*.lua"]
+
+[frontend]
+entry = "frontend/index.tsx"
+
+[webkit]
+entry = "webkit/index.tsx"
+
+[compiler]
+# "auto" installs the build into the Millennium found on this computer; npm run build uses dist/
+output_path = "auto"
+# The compiler version the PluginDatabase builds with
+starlight_version = "1.1.7"

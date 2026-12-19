@@ -2,15 +2,14 @@ local logger = require("logger")
 local json = require("json")
 local io = require("io")
 local fs = require("fs")
-local utils = require("utils")
 local json_guard = require("lib.json_guard")
 
 local JsonStore = {}
 JsonStore.__index = JsonStore
 
-function JsonStore.new(filename, description)
+function JsonStore.new(dir, filename, description)
     local self = setmetatable({}, JsonStore)
-    self.path = fs.join(utils.get_backend_path(), filename)
+    self.path = fs.join(dir, filename)
     self.description = description
     return self
 end

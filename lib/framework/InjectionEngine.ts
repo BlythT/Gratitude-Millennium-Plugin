@@ -2,7 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom';
 import { InjectionConfig } from './types';
 import { choosePlacement, needsMove, type Placement } from './placement';
-import { log, logError } from '../../../lib/logger';
+import { log, logError } from '../logger';
 
 interface InjectedNode {
   container: HTMLElement | null;

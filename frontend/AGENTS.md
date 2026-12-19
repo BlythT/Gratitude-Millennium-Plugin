@@ -37,8 +37,8 @@ Key areas:
 
 ## Backend Integration Notes
 
-- Frontend reads persisted data through Millennium callables and local cache helpers.
-- If a backend call takes multiple params, be careful: Lua may receive them in a reordered sequence.
+- Frontend reads persisted data through `backend.Name(...)` calls and local cache helpers.
+- Arguments go in the order the Lua function declares them.
 - After mutating giver or friends data, make sure any frontend cache is invalidated or refreshed.
 
 ## Working Safely

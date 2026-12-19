@@ -1,6 +1,6 @@
 // @ts-nocheck
-import { callable } from '@steambrew/webkit';
 import { log, logError } from '../lib/logger';
+import { fromBackendJson } from '../lib/backend-json';
 import { getCurrentAccountID } from '../lib/steamid';
 import { fuzzyMatchLicenseName } from '../lib/license-matching.js';
 import {
@@ -39,20 +39,12 @@ import {
 	waitForQuietPage,
 } from '../lib/background-sync';
 
-const setGameLicenseData = callable('SetGameLicenseData');
-const getCompletedLicenseCount = callable('GetCompletedLicenseCount');
-const setFriendsCache = callable('SetFriendsCache');
-const setGiftHistory = callable('SetGiftHistory');
-const getGiftHistory = callable('GetGiftHistory');
-const getGameLicenseData = callable('GetGameLicenseData');
-const setGiftSearchStatus = callable('SetGiftSearchStatus');
-const hasUserConsented = callable('HasUserConsented');
 
 // True only when this account allowed local storage. Without it nothing scraped could be saved,
 // so syncing would fetch every license page on every visit for nothing.
 async function isStorageAllowed(steamUserID) {
 	try {
-		const consent = await hasUserConsented({ steamUserID });
+		const consent = await backend.HasUserConsented(steamUserID);
 		return consent === true || consent === 'true';
 	} catch (error) {
 		logError('Could not check storage consent:', error);
@@ -164,7 +156,7 @@ async function reportSignedOutSearch() {
 		if (!url.searchParams.has(IMPORT_FLAG) && target) url = new URL(target, 'https://steamcommunity.com');
 		const account = url.searchParams.get(SEARCH_USER_PARAM);
 		if (!url.searchParams.has(IMPORT_FLAG) || !account || !/^\d+$/.test(account)) return;
-		await setGiftSearchStatus({ statusJson: JSON.stringify({ state: 'failed', step: 'signed out' }), steamUserID: account });
+		await backend.SetGiftSearchStatus(JSON.stringify({ state: 'failed', step: 'signed out' }), account);
 	} catch (error) {
 		logError('Could not report the signed-out gifter search:', error);
 	}
@@ -246,25 +238,28 @@ async function readWholeHistory(parser, startTime, checkpoint) {
 }
 
 // The saved history: its gifts (always a list; Lua can send an empty one back as {}) and, when
-// a whole-history read was cut short, the time it reached
+// a whole-history read was cut short, the time it reached. Null when it couldn't be read.
 async function readSavedHistory(steamUserID) {
 	try {
-		const saved = JSON.parse((await getGiftHistory({ steamUserID })) || '{}');
+		const saved = fromBackendJson(await backend.GetGiftHistory(steamUserID)) ?? {};
 		return {
 			gifts: Array.isArray(saved.gifts) ? saved.gifts.map((g) => ({ ...g, items: Array.isArray(g.items) ? g.items : [] })) : [],
 			resumeTime: typeof saved.resumeTime === 'number' && saved.resumeTime > 0 ? saved.resumeTime : null,
 		};
-	} catch {
-		return { gifts: [], resumeTime: null };
+	} catch (error) {
+		logError('Could not read the saved gift history:', error);
+		return null;
 	}
 }
 
 // Saves the gifts found added to those saved before, with the point a cut-short read reached
 // (null once the search finished). Returns how many gifts are saved, or null when saving failed.
+// Nothing is saved when the earlier gifts can't be read: saving would replace them.
 async function saveHistory(steamUserID, found, resumeTime) {
 	const previous = await readSavedHistory(steamUserID);
+	if (!previous) return null;
 	const gifts = mergeHistoryGifts(previous.gifts, found);
-	const result = await setGiftHistory({ historyJson: JSON.stringify({ gifts, resumeTime }), steamUserID }).catch(() => false);
+	const result = await backend.SetGiftHistory(JSON.stringify({ gifts, resumeTime }), steamUserID).catch(() => false);
 	return result !== false && result !== 'false' ? gifts.length : null;
 }
 
@@ -284,7 +279,7 @@ async function maybeImportGifters(steamUserID) {
 	// Both kinds of search report their status, so the frontend doesn't start a background search
 	// while one runs here
 	const setStatus = (state, step = '') =>
-		setGiftSearchStatus({ statusJson: JSON.stringify({ state, step }), steamUserID }).catch(() => false);
+		backend.SetGiftSearchStatus(JSON.stringify({ state, step }), steamUserID).catch(() => false);
 	let lastStep = '';
 	let pagesRead = 0;
 	onHistoryPage = () => {
@@ -312,14 +307,14 @@ async function maybeImportGifters(steamUserID) {
 		const saved = await readSavedHistory(steamUserID);
 		const checkpoint = (gifts, time) => saveHistory(steamUserID, gifts, time);
 		let found = null;
-		if (saved.resumeTime) {
+		if (saved?.resumeTime) {
 			// A whole-history read was cut short last time: carry on from where it got to
 			log(`Inventory history: carrying on from ${new Date(saved.resumeTime * 1000).toISOString().slice(0, 10)}.`);
 			found = await readWholeHistory(parser, saved.resumeTime, checkpoint);
 		} else {
 			let windows = [];
 			try {
-				const cache = JSON.parse((await getGameLicenseData({ steamUserID })) || '{}');
+				const cache = fromBackendJson(await backend.GetGameLicenseData(steamUserID)) ?? {};
 				windows = giftSearchWindows(cache.byName || {});
 			} catch (error) {
 				logError('Could not read the gift license dates:', error);
@@ -402,7 +397,7 @@ async function shouldSkipSync(steamUserID, expectedTotal, isExplicitSync) {
 	if (isExplicitSync || expectedTotal <= 0) return false;
 	try {
 		// Backend calls take named arguments; a bare string fails the backend's type check
-		const completedCount = await getCompletedLicenseCount({ steamUserID });
+		const completedCount = await backend.GetCompletedLicenseCount(steamUserID);
 		if (shouldSkipLicenseSync(completedCount, expectedTotal, isExplicitSync)) {
 			log(`Total licenses (${expectedTotal}) unchanged since the last completed sync. Skipping full sync.`);
 			return true;
@@ -653,7 +648,7 @@ async function syncLicensePages(steamUserID, isExplicitSync) {
 		};
 
 		try {
-			const saved = await setGameLicenseData({ licenseData: JSON.stringify(payload), steamUserID });
+			const saved = await backend.SetGameLicenseData(JSON.stringify(payload), steamUserID);
 			if (saved === false || saved === 'false') {
 				everyPageSaved = false;
 				logError(`Backend rejected page ${pageCount} license data.`);
@@ -736,7 +731,7 @@ async function maybeSyncFriends(steamUserID) {
 
 	try {
 		// The backend reports a failed save by returning false, not by throwing
-		const saved = await setFriendsCache({ friendsJson: JSON.stringify(friends), steamUserID });
+		const saved = await backend.SetFriendsCache(JSON.stringify(friends), steamUserID);
 		if (saved === false || saved === 'false') {
 			throw new Error('backend rejected the friends list');
 		}

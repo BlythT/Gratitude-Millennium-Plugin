@@ -1,47 +1,44 @@
 {
-	"scripts": {
-		"dev": "millennium-ttc --build dev",
-		"build": "millennium-ttc --build prod",
-		"match:licenses": "node ./tools/license-match-report.mjs",
-		"test:badges": "node ./tools/badge-sweep.mjs",
-		"test:badges:languages": "node ./tools/language-sweep.mjs",
-		"test:license-list": "node ./tools/license-list-check.mjs",
-		"test:steam-classes": "node ./tools/steam-classes-check.mjs",
-		"i18n:review": "node ./tools/i18n-review.mjs",
-		"release": "node ./tools/release.mjs",
-		"test:lua": "lua tools/test_cache_merger.lua && lua tools/test_browser_hooks.lua && lua tools/test_json_guard.lua && lua tools/test_json_store.lua",
-		"type-check": "tsc --project frontend/tsconfig.json --noEmit && tsc --project webkit/tsconfig.json --noEmit",
-		"lint": "eslint .",
-		"test": "vitest run"
-	},
-	"devDependencies": {
-		"@babel/preset-env": "^7.28.3",
-		"@babel/preset-react": "^7.27.1",
-		"@babel/traverse": "^7.28.3",
-		"@types/canvas-confetti": "^1.9.0",
-		"@types/react": "^19.1.12",
-		"@types/react-dom": "^19.1.9",
-		"@types/webpack": "^5.28.5",
-		"@typescript-eslint/eslint-plugin": "^8.63.0",
-		"@typescript-eslint/parser": "^8.63.0",
-		"eslint": "^10.7.0",
-		"vitest": "^4.1.10"
-	},
-	"type": "module",
-	"name": "millennium-plugin",
-	"version": "1.0.0",
-	"description": "A template plugin for millennium",
-	"main": "./frontend/index.jsx",
-	"author": "Millennium",
-	"license": "MIT",
-	"engines": {
-		"node": ">=22.18"
-	},
-	"dependencies": {
-		"@steambrew/api": "^5.5.3",
-		"@steambrew/client": "^5.5.3",
-		"@steambrew/ttc": "^2.7.3",
-		"@steambrew/webkit": "^5.5.3",
-		"canvas-confetti": "^1.9.4"
-	}
+  "scripts": {
+    "dev": "starlight watch",
+    "build": "node ./tools/build.mjs",
+    "match:licenses": "node ./tools/license-match-report.mjs",
+    "test:badges": "node ./tools/badge-sweep.mjs",
+    "test:badges:languages": "node ./tools/language-sweep.mjs",
+    "test:license-list": "node ./tools/license-list-check.mjs",
+    "test:steam-classes": "node ./tools/steam-classes-check.mjs",
+    "i18n:review": "node ./tools/i18n-review.mjs",
+    "release": "node ./tools/release.mjs",
+    "test:lua": "lua tools/test_cache_merger.lua && lua tools/test_json_guard.lua && lua tools/test_json_store.lua && lua tools/test_data_dir.lua",
+    "type-check": "tsc --project frontend/tsconfig.json --noEmit && tsc --project webkit/tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "prepare": "starlight lsp"
+  },
+  "devDependencies": {
+    "@babel/preset-env": "^7.28.3",
+    "@babel/preset-react": "^7.27.1",
+    "@babel/traverse": "^7.28.3",
+    "@steambrew/starlight": "^1.1.7",
+    "@types/canvas-confetti": "^1.9.0",
+    "@types/react": "^19.1.12",
+    "@types/react-dom": "^19.1.9",
+    "@types/webpack": "^5.28.5",
+    "@typescript-eslint/eslint-plugin": "^8.63.0",
+    "@typescript-eslint/parser": "^8.63.0",
+    "eslint": "^10.7.0",
+    "vitest": "^4.1.10"
+  },
+  "type": "module",
+  "name": "gratitude",
+  "version": "1.0.0",
+  "description": "Gratitude, a Millennium plugin that marks gifted games in the Steam Library",
+  "author": "BlythT",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "dependencies": {
+    "canvas-confetti": "^1.9.4"
+  }
 }

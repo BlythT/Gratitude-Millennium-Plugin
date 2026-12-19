@@ -1,17 +1,15 @@
-import { callable } from '@steambrew/client';
 import { log, logError } from '../../lib/logger';
 import { gifterAssignments, normalizeProfileUrl, steamID64FromAccountId, steamID64FromProfileUrl, type HistoryGift } from '../../lib/gift-history';
 import { loadClientLicenses } from './clientlicenses';
 import { giverCache } from './givercache';
 import { friendsCache } from './friendscache';
 import { getFriendDisplayLabel } from '../components/FriendSelector';
+import { fromBackendJson } from '../../lib/backend-json';
 
 // Fills in gifters from the gifts the Community inventory history recorded (saved by the webkit
 // import, see webkit/index.tsx), paired with the user's gift licenses. Only games without a gifter
 // get one, so the user's own entries are never replaced.
 
-const getGiftHistory = callable<[{ steamUserID: string }], string>('GetGiftHistory');
-const markGiftHistoryFilled = callable<[{ appIdsJson: string; steamUserID: string }], boolean | string>('MarkGiftHistoryFilled');
 
 interface SavedHistory {
 	gifts?: HistoryGift[];
@@ -41,8 +39,8 @@ export function applyGiftHistory(steamUserID: string): Promise<number> {
 	if (running) return running;
 	running = (async () => {
 		try {
-			const raw = await getGiftHistory({ steamUserID });
-			const history = raw && raw !== '{}' ? (JSON.parse(raw) as SavedHistory) : null;
+			const raw = await backend.GetGiftHistory(steamUserID);
+			const history = fromBackendJson<SavedHistory>(raw);
 			// Lua sends an empty list back as {}, so lists are checked
 			const gifts = Array.isArray(history?.gifts) ? history.gifts.map((g) => ({ ...g, items: Array.isArray(g.items) ? g.items : [] })) : [];
 			if (!history || !gifts.length || applied.get(steamUserID) === history.updatedAt) return 0;
@@ -61,7 +59,7 @@ export function applyGiftHistory(steamUserID: string): Promise<number> {
 					unrecorded.push(appId);
 				}
 			}
-			if (unrecorded.length) await markGiftHistoryFilled({ appIdsJson: JSON.stringify(unrecorded), steamUserID }).catch(() => false);
+			if (unrecorded.length) await backend.MarkGiftHistoryFilled(JSON.stringify(unrecorded), steamUserID).catch(() => false);
 			const friends = (await friendsCache.getData(steamUserID).catch(() => null))?.friends ?? [];
 			const friendById = new Map(friends.map((f) => [f.steamID64, f]));
 			const friendByProfile = new Map(friends.filter((f) => f.profileUrl).map((f) => [normalizeProfileUrl(f.profileUrl), f]));
@@ -109,7 +107,7 @@ export function applyGiftHistory(steamUserID: string): Promise<number> {
 					filledNow.push(assignment.appId);
 				}
 			}
-			if (filledNow.length) await markGiftHistoryFilled({ appIdsJson: JSON.stringify(filledNow), steamUserID }).catch(() => false);
+			if (filledNow.length) await backend.MarkGiftHistoryFilled(JSON.stringify(filledNow), steamUserID).catch(() => false);
 			applied.set(steamUserID, history.updatedAt ?? 0);
 			log(`Gift history: ${gifts.length} gifts, ${added} gifters filled in.`);
 			return added;

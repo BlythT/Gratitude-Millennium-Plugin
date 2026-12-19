@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### Changed
+
+- Gratitude is now a Starlight plugin, Millennium's current plugin format. It installs as one file, `gratitude.star`, and needs Millennium 3.4.0 or newer.
+- Your gifted games, gifters and notes are now kept in `millennium/data/gratitude` in your Steam folder. The first time this version starts it copies them from the old plugin folder, and leaves the old files where they were.
+- Installing by hand from an earlier version: delete `plugin.json` from the old `gratitude` folder in `millennium/plugins` before starting Steam with `gratitude.star` beside it. Steam does not start properly with both installed.
+
 ## v1.4.3 - 2026-12-19
 
 ### Fixed
