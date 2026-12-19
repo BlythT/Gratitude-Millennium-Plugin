@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+## v1.4.2 - 2026-12-19
+
 ### Fixed
 
 - Fixed the Gifted badge not showing at all after the Steam client update of mid-December 2026, which renamed the parts of the Library page Gratitude attaches the badge to. Gratitude now knows the new names as well as the old ones, so the badge shows on clients from before and after that update.
