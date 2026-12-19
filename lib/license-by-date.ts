@@ -1,4 +1,4 @@
-import { normalizeForComparison, type LicenseData } from './license-matching';
+import { normalizeForComparison, type LicenseData } from './license-matching.ts';
 
 // Picks the license that gave the user a game by the date they got it, which Steam keeps per App
 // ID (rt_purchased_time), instead of trusting the name the sync matched to that App ID. License

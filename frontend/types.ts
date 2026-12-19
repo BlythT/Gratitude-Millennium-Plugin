@@ -1,4 +1,4 @@
-import { STEAM_CLASS_SETS, anySetSelector, everySetClassName } from '../lib/steam-classes';
+import { STEAM_CLASS_SETS, anySetSelector, everySetClassName } from '../lib/steam-classes.ts';
 
 // SVG Icons
 export const ICONS = {
