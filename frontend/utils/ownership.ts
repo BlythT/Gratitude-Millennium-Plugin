@@ -21,18 +21,11 @@ export function isNonSteamGame(appType: unknown): boolean {
 	return appType === SHORTCUT_APP_TYPE;
 }
 
-interface AppOverview {
-	owner_account_id?: unknown;
-	rt_purchased_time?: number;
-	app_type?: unknown;
-}
-
-// Steam's app data for a game. appStore is Steam's own global in the client UI context; it isn't
-// typed, and it can throw before Steam has loaded its apps.
-function appOverviewOf(appId: number): AppOverview | null {
+// Steam's app data for a game. appStore is Steam's own global in the client UI context; it can
+// be missing, and it can throw before Steam has loaded its apps.
+function appOverviewOf(appId: number) {
 	try {
-		const appStore = (window as unknown as { appStore?: { GetAppOverviewByAppID?: (id: number) => AppOverview | null } }).appStore;
-		return appStore?.GetAppOverviewByAppID?.(appId) ?? null;
+		return window.appStore?.GetAppOverviewByAppID?.(appId) ?? null;
 	} catch {
 		return null;
 	}

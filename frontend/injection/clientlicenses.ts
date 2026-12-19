@@ -15,11 +15,6 @@ const MAX_WAIT_MS = 15_000;
 // Read again after this, so licenses added while Steam is open are picked up
 const REFRESH_AFTER_MS = 10 * 60 * 1000;
 
-interface SpewApi {
-	ExecCommand?: (command: string) => void;
-	RegisterForSpewOutput?: (callback: (spew: unknown) => void) => { unregister?: () => void } | undefined;
-}
-
 let licenses: ClientLicense[] | null = null;
 let loadedAt = 0;
 let loading: Promise<ClientLicense[] | null> | null = null;
@@ -35,7 +30,8 @@ export function observeClientLicenses(listener: (licenses: ClientLicense[] | nul
 }
 
 async function captureLicensesPrint(): Promise<string | null> {
-	const consoleApi = (window as unknown as { SteamClient?: { Console?: SpewApi } }).SteamClient?.Console;
+	// Checked before use: a Steam update can take these away
+	const consoleApi = window.SteamClient?.Console;
 	if (typeof consoleApi?.ExecCommand !== 'function' || typeof consoleApi.RegisterForSpewOutput !== 'function') {
 		log("Steam's console isn't available; using the licenses page only.");
 		return null;
@@ -44,10 +40,8 @@ async function captureLicensesPrint(): Promise<string | null> {
 	const chunks: string[] = [];
 	let started = false;
 	let lastSpewAt = Date.now();
-	const registration = consoleApi.RegisterForSpewOutput((spew) => {
-		const entry = spew as { spew?: unknown; spew_type?: unknown } | string;
-		const text = typeof entry === 'string' ? entry : entry?.spew;
-		if (typeof text !== 'string' || (typeof entry === 'object' && entry?.spew_type === 'input')) return;
+	const registration = consoleApi.RegisterForSpewOutput(({ spew: text, spew_type }) => {
+		if (typeof text !== 'string' || spew_type === 'input') return;
 		// Ignore anything printed before the list starts
 		if (!started && !text.includes('License packageID')) return;
 		started = true;
@@ -64,7 +58,7 @@ async function captureLicensesPrint(): Promise<string | null> {
 		logError(`licenses_print didn't ${started ? 'finish' : 'start'} within ${MAX_WAIT_MS / 1000}s.`);
 		return null;
 	} finally {
-		registration?.unregister?.();
+		registration.unregister();
 	}
 }
 

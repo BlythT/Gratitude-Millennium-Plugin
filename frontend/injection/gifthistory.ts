@@ -20,14 +20,9 @@ interface SavedHistory {
 	filled?: number[];
 }
 
-interface AppOverview {
-	app_type?: number;
-	display_name?: string;
-}
-
-function appOverview(appId: number): AppOverview | null {
+function appOverview(appId: number) {
 	try {
-		return (window as unknown as { appStore?: { GetAppOverviewByAppID?: (id: number) => AppOverview | null } }).appStore?.GetAppOverviewByAppID?.(appId) ?? null;
+		return window.appStore?.GetAppOverviewByAppID?.(appId) ?? null;
 	} catch {
 		return null;
 	}
