@@ -6,6 +6,7 @@ local fs = require("fs")
 local utils = require("utils")
 
 local JsonStore = require("lib.JsonStore")
+local json_guard = require("lib.json_guard")
 local cache_merger = require("lib.cache_merger")
 local browser_hooks = require("lib.browser_hooks")
 
@@ -255,7 +256,7 @@ function SetGameLicenseData(licenseData, steamUserID)
     logger:info("SetGameLicenseData called with data length: " ..
         tostring(#licenseData) .. " for Steam ID: " .. steamUserID)
 
-    local success, decodedData = pcall(json.decode, licenseData)
+    local success, decodedData = json_guard.decode(json, licenseData)
     if not success then
         logger:error("Failed to decode license data JSON: " .. tostring(decodedData))
         return false, "Failed to decode license data JSON"
@@ -437,7 +438,7 @@ function UpsertGiverData(payloadJson, steamUserID)
         return false, "Steam ID not provided"
     end
 
-    local success, decodedPayload = pcall(json.decode, payloadJson)
+    local success, decodedPayload = json_guard.decode(json, payloadJson)
     if not success then
         logger:error("Failed to decode giver payload JSON: " .. tostring(decodedPayload))
         return false, "Failed to decode giver payload JSON"
@@ -535,7 +536,7 @@ function SetFriendsCache(friendsJson, steamUserID)
         return false, "Steam ID not provided"
     end
 
-    local success, decodedFriends = pcall(json.decode, friendsJson)
+    local success, decodedFriends = json_guard.decode(json, friendsJson)
     if not success then
         logger:error("Failed to decode friends payload JSON: " .. tostring(decodedFriends))
         return false, "Failed to decode friends payload JSON"
@@ -593,7 +594,7 @@ function SetGiftHistory(historyJson, steamUserID)
         logger:error("No Steam ID provided for gift history")
         return false
     end
-    local success, decoded = pcall(json.decode, historyJson)
+    local success, decoded = json_guard.decode(json, historyJson)
     if not success then
         logger:error("Failed to decode gift history JSON: " .. tostring(decoded))
         return false
@@ -637,7 +638,7 @@ function MarkGiftHistoryFilled(appIdsJson, steamUserID)
     if steamUserID == "" or not store then
         return false
     end
-    local success, decoded = pcall(json.decode, appIdsJson)
+    local success, decoded = json_guard.decode(json, appIdsJson)
     if not success or type(decoded) ~= "table" then
         return false
     end
@@ -675,7 +676,7 @@ local GiftSearchStatus = {}
 function SetGiftSearchStatus(statusJson, steamUserID)
     assert(type(statusJson) == "string", "statusJson must be a string")
     assert(type(steamUserID) == "string", "steamUserID must be a string")
-    local success, decoded = pcall(json.decode, statusJson)
+    local success, decoded = json_guard.decode(json, statusJson)
     if not success or type(decoded) ~= "table" then
         return false
     end
@@ -733,7 +734,7 @@ function SetUiSettings(payloadJson)
         return false, "No settings payload provided"
     end
 
-    local success, decodedPayload = pcall(json.decode, payloadJson)
+    local success, decodedPayload = json_guard.decode(json, payloadJson)
     if not success then
         logger:error("Failed to decode settings payload JSON: " .. tostring(decodedPayload))
         return false, "Failed to decode settings payload JSON"
