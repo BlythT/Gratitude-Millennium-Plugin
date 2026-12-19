@@ -3,8 +3,8 @@
 //
 // Opens each gifted game's Library page and checks that the badge shows with the cached gift date,
 // appears once, sits after Play Time, and that its icon lines up with Steam's stat icons and sits
-// on the text baseline. As controls, a sample of non-gifted games and games borrowed through Family
-// Sharing must show no badge.
+// on the text baseline. As controls, a sample of non-gifted games, games borrowed through Family
+// Sharing and non-Steam games must show no badge.
 //
 // It also times how the badge renders: how many frames (and ms) after Steam's stats row appears its
 // container is inserted and its content drawn. 0 frames means the badge appears in the same frame
@@ -536,6 +536,11 @@ async function sweep(mode, options, account, licenses, shared, main) {
 		.filter((a) => a.app_type === 1 && a.owner_account_id && String(a.owner_account_id) !== ${JSON.stringify(account)})
 		.map((a) => a.appid))`));
 	const borrowedSet = new Set(borrowed.map(String));
+	// Non-Steam games added to the Library as shortcuts: they have no license, so no badge
+	const nonSteam = JSON.parse(await shared.evaluate(`JSON.stringify((window.appStore?.allApps || [])
+		.filter((a) => a.app_type === 1073741824).map((a) => a.appid))`));
+	const nonSteamSet = new Set(nonSteam.map(String));
+	const controlKind = (id) => (nonSteamSet.has(id) ? 'non-Steam' : borrowedSet.has(id) ? 'borrowed' : 'not gifted');
 
 	const cases = [];
 	const giftedIds = Object.keys(byAppId).filter((id) => byAppId[id].acquisition === GIFT);
@@ -544,13 +549,14 @@ async function sweep(mode, options, account, licenses, shared, main) {
 	}
 	for (const id of options.only ?? giftedIds) {
 		if (byAppId[id]?.acquisition === GIFT) cases.push({ appId: id, kind: 'gifted', license: { ...byAppId[id] } });
-		else cases.push({ appId: id, kind: borrowedSet.has(id) ? 'borrowed' : 'not gifted' });
+		else cases.push({ appId: id, kind: controlKind(id) });
 	}
 	if (!options.only && options.controls > 0) {
 		const notGifted = Object.keys(byAppId).filter((id) => byAppId[id].acquisition !== GIFT && !borrowedSet.has(id));
 		const controls = [
 			...notGifted.slice(0, options.controls).map((id) => ({ appId: id, kind: 'not gifted' })),
 			...borrowed.slice(0, options.controls).map((id) => ({ appId: String(id), kind: 'borrowed' })),
+			...nonSteam.slice(0, options.controls).map((id) => ({ appId: String(id), kind: 'non-Steam' })),
 		];
 		// Spread the controls through the gifted games, starting with one, so the sweep also moves
 		// from a game with no badge to a gifted one. Big Picture keeps the stats row between games,

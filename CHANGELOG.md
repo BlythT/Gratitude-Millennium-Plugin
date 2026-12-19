@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### Fixed
+
+- Non-Steam games added to your Library no longer show a question mark badge stuck on "Loading...". They have no Steam license, so Gratitude now shows nothing on them.
+
 ## v1.4.2 - 2026-12-19
 
 ### Fixed
