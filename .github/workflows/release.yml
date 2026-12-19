@@ -1,17 +1,7 @@
 name: Release Plugin
 
-# Two ways to release:
-#
-# - From the Actions tab: run this workflow from main and type the version. It runs the release
-#   script here (bumps plugin.json, moves the changelog's Unreleased entries under the version,
-#   commits with those notes as the message, tags), pushes the commit and tag to main, then builds
-#   and publishes. Tick "dry run" to see the notes and build the zip without pushing or publishing.
-# - From a computer: npm run release <version>, then git push origin main --tags. The pushed tag
-#   starts this workflow, which builds and publishes.
-#
-# The jobs that can write to the repository never install packages, and the job that installs
-# packages and builds can only read. A package's install script therefore never runs next to a
-# token that could push or publish.
+# Run it from the Actions tab with a version, or push a tag made by npm run release.
+# Only the read-only build job installs packages.
 
 on:
   push:
@@ -36,7 +26,6 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Only when started from the Actions tab: make the release commit and tag
   prepare:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
@@ -48,15 +37,11 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      # The release script uses none of the project's packages, and Node runs its TypeScript
-      # import itself, so nothing is installed in this job
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '24'
 
-      # The version goes in through the environment, never pasted into the script text, and the
-      # release script turns away anything that isn't a version number
       - name: Prepare the release
         id: release
         env:
@@ -75,17 +60,14 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           node tools/release.mjs "$VERSION"
           tag="$(git describe --tags --exact-match HEAD)"
-          # Both or neither: main never gets the commit without its tag
           git push --atomic origin HEAD:refs/heads/main "refs/tags/$tag"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
   build:
     needs: prepare
-    # Runs after prepare, or without it when a pushed tag started the workflow
     if: ${{ !cancelled() && (needs.prepare.result == 'success' || needs.prepare.result == 'skipped') }}
     runs-on: ubuntu-latest
     env:
-      # The tag being released; on a dry run, a stand-in name for the zip
       TAG: ${{ needs.prepare.outputs.tag || (github.event_name == 'push' && github.ref_name) || 'dry-run' }}
     steps:
       - name: Checkout code
@@ -142,8 +124,7 @@ jobs:
         with:
           name: plugin-zip
 
-      # The release's text is the release commit's message body: the version's changelog section.
-      # A release commit without one (made by an older release script) gets GitHub's own notes.
+      # The release text is the release commit's message body
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}

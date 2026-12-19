@@ -1,9 +1,5 @@
-// Prepares a release: npm run release <version> [--dry-run]
-//
-// Bumps plugin.json, moves the changelog's Unreleased entries under the new version, and commits
-// and tags the result. The commit's message is the version's changelog section, because Millennium
-// shows that message as the plugin's Patch Notes on its Updates page (see lib/release-notes.ts).
-// --dry-run prints the commit message and changes nothing.
+// npm run release <version> [--dry-run]
+// The release commit's message is the version's changelog section: Millennium shows it as Patch Notes.
 import fs from 'fs';
 import os from 'os';
 import { execSync, execFileSync } from 'child_process';

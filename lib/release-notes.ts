@@ -1,8 +1,5 @@
-// Release notes from CHANGELOG.md, for the release commit's message.
-//
-// Millennium's Updates page shows, as a plugin's "Patch Notes", the whole message of the commit the
-// PluginDatabase points to, read as markdown. That commit is the release commit, so its message is
-// the version's changelog section. A message of only "chore: release v1.4.2" showed just that.
+// Release notes from CHANGELOG.md for the release commit's message, which Millennium shows as a
+// plugin's "Patch Notes".
 
 const HEADING = /^## +(.+?)\s*$/;
 
@@ -34,9 +31,7 @@ export interface PreparedChangelog {
 	notes: string; // the version's section, without its heading
 }
 
-// Finds the notes for a version. When the changelog has no section for it yet, the entries under
-// "## Unreleased" become that version's section, dated `date` (YYYY-MM-DD), and Unreleased is left
-// empty. Throws when there is nothing to release notes from.
+// The notes for a version. Without a section for it, the Unreleased entries become that section.
 export function prepareChangelog(changelog: string, version: string, date: string): PreparedChangelog {
 	const newline = changelog.includes('\r\n') ? '\r\n' : '\n';
 	const lines = changelog.split(/\r?\n/);
