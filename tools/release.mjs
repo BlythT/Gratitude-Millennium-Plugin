@@ -1,13 +1,20 @@
+// npm run release <version> [--dry-run]
+// The release commit's message is the version's changelog section: Millennium shows it as Patch Notes.
 import fs from 'fs';
-import { execSync } from 'child_process';
+import os from 'os';
+import { execSync, execFileSync } from 'child_process';
 import path from 'path';
+import { prepareChangelog, releaseCommitMessage } from '../lib/release-notes.ts';
 
 const pluginJsonPath = path.resolve('./plugin.json');
+const changelogPath = path.resolve('./CHANGELOG.md');
 
-let version = process.argv[2];
+const args = process.argv.slice(2);
+const dryRun = args.includes('--dry-run');
+let version = args.find((arg) => !arg.startsWith('--'));
 
 if (!version) {
-  console.error("Usage: npm run release <version>");
+  console.error("Usage: npm run release <version> [--dry-run]");
   console.error("Example: npm run release 1.2.0");
   process.exit(1);
 }
@@ -22,6 +29,24 @@ if (!/^[0-9]+\.[0-9]+\.[0-9]+(-.+)?$/.test(version)) {
 }
 
 const tag = `v${version}`;
+
+// The release notes, checked before anything is changed
+let prepared;
+try {
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  prepared = prepareChangelog(fs.readFileSync(changelogPath, 'utf8'), version, today);
+} catch (e) {
+  console.error(`Error: ${e.message}`);
+  process.exit(1);
+}
+const message = releaseCommitMessage('Gratitude', version, prepared.notes);
+
+if (dryRun) {
+  console.log(`The release commit for ${tag} would have this message, which Millennium shows as the Patch Notes:\n`);
+  console.log(message);
+  process.exit(0);
+}
 
 try {
   // Ensure working directory is clean
@@ -43,12 +68,19 @@ try {
   // Use tabs to match original formatting
   fs.writeFileSync(pluginJsonPath, JSON.stringify(pluginData, null, '\t') + '\n');
 
-  // 2. Commit the target version
-  console.log(`Committing release ${tag}...`);
-  execSync('git add plugin.json', { stdio: 'inherit' });
-  execSync(`git commit -m "chore: release ${tag}"`, { stdio: 'inherit' });
+  // 2. Move the Unreleased entries under the new version, unless its section was already written
+  fs.writeFileSync(changelogPath, prepared.changelog);
 
-  // 3. Tag the commit
+  // 3. Commit the target version, with the release notes as the message
+  console.log(`Committing release ${tag}...`);
+  execSync('git add plugin.json CHANGELOG.md', { stdio: 'inherit' });
+  const messagePath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gratitude-release-')), 'message.txt');
+  fs.writeFileSync(messagePath, message);
+  // --cleanup=verbatim keeps the "### Fixed" headings, which git would otherwise drop as comments
+  execFileSync('git', ['commit', '--cleanup=verbatim', '-F', messagePath], { stdio: 'inherit' });
+  fs.rmSync(path.dirname(messagePath), { recursive: true });
+
+  // 4. Tag the commit
   console.log(`Tagging as ${tag}...`);
   execSync(`git tag ${tag}`, { stdio: 'inherit' });
 
