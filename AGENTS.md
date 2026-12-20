@@ -128,8 +128,8 @@ Injected components must appear in the same frame as the Steam markup they attac
 > A Lua function marked `---@ffi` is called from the frontend and webkit as `backend.Name(a, b)`, with the arguments in the order the Lua function declares them. The compiler writes the TypeScript types for `backend` from the `---@param` and `---@return` lines above each function (`.millennium/types/backend`), so keep those lines right: nearly every parameter is a string, and the type check can't catch two strings passed in the wrong order.
 
 > [!WARNING]
-> **JSON Text From The Backend Arrives Parsed**
-> When a Lua function returns a string of JSON, Millennium gives the frontend and webkit the parsed object, not the string, whatever the generated type says. Read these results with `fromBackendJson` in [backend-json.ts](lib/backend-json.ts), never `JSON.parse`. JSON text passed to Lua as an argument still arrives as a string.
+> **The Backend Returns Tables, Not JSON Text**
+> The `Get*` functions return Lua tables, described by the `---@class` lines at the top of [main.lua](backend/main.lua), and the frontend and webkit receive typed objects. Don't return `json.encode(...)`: Millennium parses a returned JSON string anyway, so the caller gets an object while the generated type says `string`. The type generator understands classes, lists and `|nil`; it turns maps (`table<string, X>`) and fixed sets of strings into `unknown`, so a map is annotated `table` and cast once by its caller. JSON text passed to Lua as an argument still arrives as a string.
 
 > [!WARNING]
 > **Webkit Runs In An Isolated World**

@@ -9,6 +9,66 @@ local json_guard = require("lib.json_guard")
 local cache_merger = require("lib.cache_merger")
 local data_dir = require("lib.data_dir")
 
+-- What the Get* functions return. The compiler writes the TypeScript types for the frontend and
+-- webkit from these. It understands classes, lists and "|nil", but not maps or fixed sets of
+-- strings: a map is written "table" and its entries are typed by the caller. A list can arrive
+-- as {} when it is empty, so callers check lists.
+
+---@class GratitudeLicenseEntry
+---@field date string
+---@field acquisition string
+---@field name? string
+
+---@class GratitudeLicenseCache
+---@field byAppId? table App ID to GratitudeLicenseEntry
+---@field byName? table License name to GratitudeLicenseEntry
+---@field completedLicenseCount? number
+
+---@class GratitudeGiver
+---@field licenseKey string
+---@field libraryTitle string
+---@field displayName string
+---@field source string "manual", "friend-cache" or "steam-history"
+---@field steamID64? string
+---@field profileUrl? string
+---@field notes? string
+---@field createdAt number
+---@field updatedAt number
+
+---@class GratitudeFriend
+---@field steamID64 string
+---@field displayName string
+---@field profileUrl? string
+---@field nicknameOrAlias? string
+---@field avatarUrl? string
+---@field updatedAt number
+
+---@class GratitudeFriendsCache
+---@field friends GratitudeFriend[]
+---@field updatedAt number
+
+---@class GratitudeUiSettings
+---@field showFriendPickerSteamUrl? boolean
+---@field playSound? boolean
+
+---@class GratitudeHistoryGift
+---@field date string
+---@field senderName string
+---@field senderProfileUrl? string
+---@field senderAccountId? number
+---@field items string[]
+
+---@class GratitudeGiftHistory
+---@field gifts? GratitudeHistoryGift[]
+---@field filled? number[]
+---@field updatedAt? number
+---@field resumeTime? number
+
+---@class GratitudeGiftSearchStatus
+---@field state? string "running", "done" or "failed"
+---@field step? string
+---@field updatedAt? number
+
 local DATA_DIR = data_dir.path(millennium, fs)
 local STORE_FILES = {
     cache = "gratitude_cache.json",
@@ -324,20 +384,20 @@ function SetGameLicenseData(licenseData, steamUserID)
     return true
 end
 
--- Retrieve entire license cache as JSON (for specific user)
+-- Retrieve entire license cache (for specific user)
 ---@ffi
 ---@param steamUserID string
----@return string
+---@return GratitudeLicenseCache
 function GetGameLicenseData(steamUserID)
     assert(type(steamUserID) == "string", "steamUserID must be a string")
 
     if steamUserID == "" or not GameLicenseCache[steamUserID] then
         logger:info("GameLicenseCache is empty for Steam ID " .. steamUserID)
-        return "{}"
+        return {}
     end
 
     logger:info("Returning " .. table_size(GameLicenseCache[steamUserID]) .. " entries for Steam ID " .. steamUserID)
-    return json.encode(GameLicenseCache[steamUserID])
+    return GameLicenseCache[steamUserID]
 end
 
 -- The license count from the last sync that finished and was saved, or 0 when there isn't one.
@@ -447,38 +507,38 @@ end
 ---@ffi
 ---@param licenseKey string
 ---@param steamUserID string
----@return string
+---@return GratitudeGiver|nil
 function GetGiverData(licenseKey, steamUserID)
     assert(type(licenseKey) == "string", "licenseKey must be a string")
     assert(type(steamUserID) == "string", "steamUserID must be a string")
 
     if steamUserID == "" or licenseKey == "" then
         logger:info("Cannot get giver data without Steam ID and license key")
-        return "{}"
+        return nil
     end
 
     local accountStore = GiverStore[steamUserID]
     if not accountStore or not accountStore[licenseKey] then
         logger:info("No giver record found for user " .. steamUserID .. " and license " .. licenseKey)
-        return "{}"
+        return nil
     end
 
-    return json.encode(accountStore[licenseKey])
+    return accountStore[licenseKey]
 end
 
 ---@ffi
 ---@param steamUserID string
----@return string
+---@return table License key to GratitudeGiver
 function GetAllGiverData(steamUserID)
     assert(type(steamUserID) == "string", "steamUserID must be a string")
 
     if steamUserID == "" or not GiverStore[steamUserID] then
         logger:info("No giver records found for Steam ID " .. steamUserID)
-        return "{}"
+        return {}
     end
 
     logger:info("Returning " .. tostring(table_size(GiverStore[steamUserID])) .. " giver records for Steam ID " .. steamUserID)
-    return json.encode(GiverStore[steamUserID])
+    return GiverStore[steamUserID]
 end
 
 ---@ffi
@@ -567,16 +627,16 @@ end
 
 ---@ffi
 ---@param steamUserID string
----@return string
+---@return GratitudeFriendsCache|nil
 function GetFriendsCache(steamUserID)
     assert(type(steamUserID) == "string", "steamUserID must be a string")
 
     if steamUserID == "" or not FriendsCacheStore[steamUserID] then
         logger:info("No friends cache found for Steam ID " .. steamUserID)
-        return "{}"
+        return nil
     end
 
-    return json.encode(FriendsCacheStore[steamUserID])
+    return FriendsCacheStore[steamUserID]
 end
 
 ---@ffi
@@ -745,13 +805,13 @@ end
 
 ---@ffi
 ---@param steamUserID string
----@return string
+---@return GratitudeGiftHistory
 function GetGiftHistory(steamUserID)
     assert(type(steamUserID) == "string", "steamUserID must be a string")
     if steamUserID == "" or not GiftHistoryStore[steamUserID] then
-        return "{}"
+        return {}
     end
-    return json.encode(GiftHistoryStore[steamUserID])
+    return GiftHistoryStore[steamUserID]
 end
 
 -- How the latest inventory history search is going, kept in memory only. The webkit reports each
@@ -784,10 +844,10 @@ end
 
 ---@ffi
 ---@param steamUserID string
----@return string
+---@return GratitudeGiftSearchStatus
 function GetGiftSearchStatus(steamUserID)
     assert(type(steamUserID) == "string", "steamUserID must be a string")
-    return json.encode(GiftSearchStatus[steamUserID] or {})
+    return GiftSearchStatus[steamUserID] or {}
 end
 
 ---@ffi
@@ -813,16 +873,16 @@ end
 
 ---@ffi
 ---@param steamUserID string
----@return string
+---@return GratitudeUiSettings
 function GetUiSettings(steamUserID)
     assert(type(steamUserID) == "string", "steamUserID must be a string")
 
     if steamUserID == "" then
         logger:info("No UI settings found without Steam ID")
-        return "{}"
+        return {}
     end
 
-    return json.encode(SettingsStore[steamUserID] or {})
+    return SettingsStore[steamUserID] or {}
 end
 
 ---@ffi

@@ -4,7 +4,6 @@ import { loadClientLicenses } from './clientlicenses';
 import { giverCache } from './givercache';
 import { friendsCache } from './friendscache';
 import { getFriendDisplayLabel } from '../components/FriendSelector';
-import { fromBackendJson } from '../../lib/backend-json';
 
 // Fills in gifters from the gifts the Community inventory history recorded (saved by the webkit
 // import, see webkit/index.tsx), paired with the user's gift licenses. Only games without a gifter
@@ -39,8 +38,7 @@ export function applyGiftHistory(steamUserID: string): Promise<number> {
 	if (running) return running;
 	running = (async () => {
 		try {
-			const raw = await backend.GetGiftHistory(steamUserID);
-			const history = fromBackendJson<SavedHistory>(raw);
+			const history: SavedHistory | null = await backend.GetGiftHistory(steamUserID);
 			// Lua sends an empty list back as {}, so lists are checked
 			const gifts = Array.isArray(history?.gifts) ? history.gifts.map((g) => ({ ...g, items: Array.isArray(g.items) ? g.items : [] })) : [];
 			if (!history || !gifts.length || applied.get(steamUserID) === history.updatedAt) return 0;

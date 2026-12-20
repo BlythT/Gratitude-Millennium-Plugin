@@ -1,7 +1,6 @@
 
 import { CacheManager } from './CacheManager';
 import { isTruthy } from '../utils/truthy';
-import { fromBackendJson } from '../../lib/backend-json';
 
 
 export interface GameLicenseEntry {
@@ -39,8 +38,7 @@ class GameLicenseCache {
 				};
 			}
 
-			const entriesJson = await backend.GetGameLicenseData(steamUserID);
-			const dataObj: { byAppId?: Record<string, GameLicenseEntry>; byName?: Record<string, GameLicenseEntry> } = fromBackendJson(entriesJson) ?? {};
+			const dataObj = ((await backend.GetGameLicenseData(steamUserID)) ?? {}) as { byAppId?: Record<string, GameLicenseEntry>; byName?: Record<string, GameLicenseEntry> };
 			
 			let byAppIdMap: Map<string, GameLicenseEntry>;
 			let byNameMap: Map<string, GameLicenseEntry>;

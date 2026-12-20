@@ -3,11 +3,9 @@ import type { FriendRecord, FriendsCacheSnapshot } from '../types';
 import { isTruthy } from '../utils/truthy';
 import { friendRecordsFromClient, type ClientFriend } from '../../lib/client-friends';
 import { log } from '../../lib/logger';
-import { fromBackendJson } from '../../lib/backend-json';
 
 
-function normalizeSnapshot(payload: unknown): FriendsCacheSnapshot | null {
-	const parsed = fromBackendJson<Partial<FriendsCacheSnapshot>>(payload);
+function normalizeSnapshot(parsed: Partial<FriendsCacheSnapshot> | null): FriendsCacheSnapshot | null {
 	if (!parsed || !Array.isArray(parsed.friends)) {
 		return null;
 	}
@@ -38,7 +36,7 @@ function clientFriends(): ClientFriend[] {
 export const friendsCache = new CacheManager<FriendsCacheSnapshot>(
 	'Friends',
 	async (steamUserID) => {
-		const scraped = normalizeSnapshot(await backend.GetFriendsCache(steamUserID).catch(() => ''));
+		const scraped = normalizeSnapshot(await backend.GetFriendsCache(steamUserID).catch(() => null));
 		const profileUrls = new Map((scraped?.friends ?? []).filter((f) => f.profileUrl).map((f) => [f.steamID64, f.profileUrl as string]));
 		const fromClient = friendRecordsFromClient(clientFriends(), profileUrls);
 		if (fromClient.length) {

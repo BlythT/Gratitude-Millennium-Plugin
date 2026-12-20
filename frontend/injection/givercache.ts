@@ -2,15 +2,13 @@ import { log, logError } from '../../lib/logger';
 import { CacheManager } from './CacheManager';
 import { isTruthy } from '../utils/truthy';
 import type { GiverData } from '../types';
-import { fromBackendJson } from '../../lib/backend-json';
 
 
 class GiverCache {
 	private manager = new CacheManager<Map<string, GiverData>>(
 		'Giver',
 		async (steamUserID) => {
-			const giverJson = await backend.GetAllGiverData(steamUserID);
-			const giverObject: Record<string, GiverData> = fromBackendJson(giverJson) ?? {};
+			const giverObject = ((await backend.GetAllGiverData(steamUserID)) ?? {}) as Record<string, GiverData>;
 			return new Map<string, GiverData>(Object.entries(giverObject));
 		}
 	);

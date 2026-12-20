@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { logError } from '../lib/logger';
-import { fromBackendJson } from '../lib/backend-json';
 
 export type GratitudeSettings = {
 	showFriendPickerSteamUrl: boolean;
@@ -50,9 +49,7 @@ class SettingsCache {
 		}
 
 		try {
-			const payload = await backend.GetUiSettings(steamUserID);
-			const parsed = fromBackendJson(payload) ?? {};
-			const settings = normalizeSettings(parsed);
+			const settings = normalizeSettings(await backend.GetUiSettings(steamUserID));
 			this.cache.set(steamUserID, { settings, isLoaded: true });
 			return settings;
 		} catch (error) {

@@ -1,6 +1,5 @@
 // @ts-nocheck
 import { log, logError } from '../lib/logger';
-import { fromBackendJson } from '../lib/backend-json';
 import { getCurrentAccountID } from '../lib/steamid';
 import { fuzzyMatchLicenseName } from '../lib/license-matching.js';
 import {
@@ -241,7 +240,7 @@ async function readWholeHistory(parser, startTime, checkpoint) {
 // a whole-history read was cut short, the time it reached. Null when it couldn't be read.
 async function readSavedHistory(steamUserID) {
 	try {
-		const saved = fromBackendJson(await backend.GetGiftHistory(steamUserID)) ?? {};
+		const saved = (await backend.GetGiftHistory(steamUserID)) ?? {};
 		return {
 			gifts: Array.isArray(saved.gifts) ? saved.gifts.map((g) => ({ ...g, items: Array.isArray(g.items) ? g.items : [] })) : [],
 			resumeTime: typeof saved.resumeTime === 'number' && saved.resumeTime > 0 ? saved.resumeTime : null,
@@ -314,7 +313,7 @@ async function maybeImportGifters(steamUserID) {
 		} else {
 			let windows = [];
 			try {
-				const cache = fromBackendJson(await backend.GetGameLicenseData(steamUserID)) ?? {};
+				const cache = (await backend.GetGameLicenseData(steamUserID)) ?? {};
 				windows = giftSearchWindows(cache.byName || {});
 			} catch (error) {
 				logError('Could not read the gift license dates:', error);

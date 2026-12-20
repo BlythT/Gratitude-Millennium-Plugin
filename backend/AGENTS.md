@@ -39,7 +39,7 @@ These JSON files are runtime state, not source files. Avoid editing or deleting 
 ## Functions Called From The Frontend And Webkit
 
 - Mark each one `---@ffi`, with a `---@param` line per parameter and a `---@return` line. The compiler fails the build when the frontend or webkit calls a function that isn't marked, and writes the TypeScript types for `backend` from these lines.
-- A returned string of JSON reaches the caller already parsed. Callers read it with `fromBackendJson` (`lib/backend-json.ts`).
+- Return tables, not `json.encode(...)` text, and describe each shape with a `---@class` at the top of `main.lua`.
 - Arguments arrive in the order the Lua function declares them. Most are strings, so the type check won't catch two of them swapped.
 
 ## Working Safely

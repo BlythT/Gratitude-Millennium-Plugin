@@ -18,7 +18,6 @@ import { getCurrentAccountID } from '../lib/steamid';
 import { POPUPS, SELECTORS } from './types';
 import { detectAppId, detectGameName } from './utils/dom';
 import { useSettings } from './settings';
-import { fromBackendJson } from '../lib/backend-json';
 
 // Declare backend functions
 const SettingsContent = () => {
@@ -52,13 +51,9 @@ const SettingsContent = () => {
 	const updateEntryCount = async () => {
 		try {
 			const steamID = getCurrentAccountID() || '';
-			const data = await backend.GetGameLicenseData(steamID);
-			const entries = fromBackendJson(data) ?? {};
-			if (entries.byName) {
-				setLicenseCount(Object.keys(entries.byName).length);
-			} else {
-				setLicenseCount(Object.keys(entries).length);
-			}
+			const entries = await backend.GetGameLicenseData(steamID);
+			// An old cache is one map of license names
+			setLicenseCount(Object.keys(entries?.byName ?? entries ?? {}).length);
 
 			const friendsData = await friendsCache.getData(steamID);
 			setFriendCount(friendsData?.friends?.length || 0);

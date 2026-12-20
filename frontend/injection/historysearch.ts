@@ -5,7 +5,6 @@ import { GIFT_METHOD } from '../../lib/client-licenses';
 import { GIFT_HISTORY_CUTOFF } from '../../lib/gift-history-search';
 import { loadClientLicenses } from './clientlicenses';
 import { applyGiftHistory } from './gifthistory';
-import { fromBackendJson } from '../../lib/backend-json';
 
 // Searches the Community inventory history for who sent older gifts, in a hidden browser view, so
 // nobody has to sit and watch it. The webkit script does the search (webkit/index.tsx) and reports
@@ -41,7 +40,7 @@ export function isGifterSearchRunning(): boolean {
 
 async function readStatus(steamUserID: string): Promise<SearchStatus> {
 	try {
-		return fromBackendJson<SearchStatus>(await backend.GetGiftSearchStatus(steamUserID)) ?? {};
+		return ((await backend.GetGiftSearchStatus(steamUserID)) ?? {}) as SearchStatus;
 	} catch {
 		return {};
 	}
@@ -51,8 +50,7 @@ async function readStatus(steamUserID: string): Promise<SearchStatus> {
 // read that was cut short (it saved a resume point) hasn't finished.
 async function searchedBefore(steamUserID: string): Promise<boolean> {
 	try {
-		const raw = await backend.GetGiftHistory(steamUserID);
-		const saved = fromBackendJson<{ updatedAt?: number; resumeTime?: number }>(raw);
+		const saved = await backend.GetGiftHistory(steamUserID);
 		return !!saved?.updatedAt && !saved.resumeTime;
 	} catch {
 		return false;
