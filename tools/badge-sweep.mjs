@@ -281,6 +281,8 @@ const PAGE_PROBE = (mode) => String.raw`(() => {
 	};
 	const textLines = badge ? [...badge.querySelectorAll('div')].filter((d) => !d.children.length && d.textContent.trim()) : [];
 	const badgeSvg = badge?.querySelector('svg') || null;
+	const steamSvg = badge?.parentElement ? [...badge.parentElement.querySelectorAll('svg')].find((svg) => !badge.contains(svg)) : null;
+	const colorOf = (el) => (el ? getComputedStyle(el).color : null);
 	return JSON.stringify({
 		name: title(),
 		appId: openAppId(),
@@ -293,6 +295,8 @@ const PAGE_PROBE = (mode) => String.raw`(() => {
 		iconBox: box(badgeSvg),
 		achievementsIconBox: box(achievements?.querySelector('svg')),
 		iconBottom: shapeBottom(badgeSvg),
+		iconColor: colorOf(badgeSvg),
+		steamIconColor: colorOf(steamSvg),
 		textBaseline: baseline(textLines[1]),
 	});
 })()`;
@@ -448,6 +452,9 @@ function checkGifted(page, license, timing, maxPopinFrames) {
 	if (page.achievementsIconBox && page.iconBox
 		&& !(close(page.iconBox[0], page.achievementsIconBox[0], 0.5) && close(page.iconBox[1], page.achievementsIconBox[1], 0.5))) {
 		problems.push(`icon box ${page.iconBox.join('-')} differs from Achievements ${page.achievementsIconBox.join('-')}`);
+	}
+	if (page.iconBox && page.steamIconColor && page.iconColor !== page.steamIconColor) {
+		problems.push(`icon colour ${page.iconColor} differs from Steam's ${page.steamIconColor}`);
 	}
 	if (page.iconBottom !== null && page.textBaseline !== null && !close(page.iconBottom, page.textBaseline, 1.5)) {
 		problems.push(`icon bottom ${page.iconBottom} is off the text baseline ${page.textBaseline}`);
