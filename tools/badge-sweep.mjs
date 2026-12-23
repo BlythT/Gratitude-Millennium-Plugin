@@ -2,8 +2,9 @@
 // Checks the Gifted badge in the running Steam client, game by game.
 //
 // Opens each gifted game's Library page and checks that the badge shows with the cached gift date,
-// appears once, sits after Play Time, and that its icon lines up with Steam's stat icons and sits
-// on the text baseline. As controls, a sample of non-gifted games, games borrowed through Family
+// appears once, sits after Play Time, that its icon lines up with Steam's stat icons and sits
+// on the text baseline, and that its icon, label, date and box have the same colours, fonts and
+// size as one of Steam's own stats. As controls, a sample of non-gifted games, games borrowed through Family
 // Sharing and non-Steam games must show no badge.
 //
 // It also times how the badge renders: how many frames (and ms) after Steam's stats row appears its
@@ -281,6 +282,25 @@ const PAGE_PROBE = (mode) => String.raw`(() => {
 	};
 	const textLines = badge ? [...badge.querySelectorAll('div')].filter((d) => !d.children.length && d.textContent.trim()) : [];
 	const badgeSvg = badge?.querySelector('svg') || null;
+	const steamSvg = badge?.parentElement ? [...badge.parentElement.querySelectorAll('svg')].find((svg) => !badge.contains(svg)) : null;
+	const colorOf = (el) => (el ? getComputedStyle(el).color : null);
+	// The badge should look like one of Steam's stats: its label and date are compared with
+	// Play Time's, or with another two-line stat when the game has no Play Time. Its box is
+	// compared with a stat that has an icon, as stats without one are shorter.
+	const leaves = (el) => (el ? [...el.querySelectorAll('div')].filter((d) => !d.children.length && d.textContent.trim()) : []);
+	const steamStat = playtime || children.find((el) => el !== badge && el !== achievements && leaves(el).length === 2) || null;
+	const steamLines = leaves(steamStat);
+	const steamIconStat = [playtime, achievements].find((el) => el?.querySelector('svg')) || null;
+	const statBox = (el) => (el ? (el.matches(sel.stat) ? el : el.querySelector(sel.stat)) : null);
+	const TEXT_STYLE = ['color', 'opacity', 'font-family', 'font-size', 'font-weight', 'font-style', 'letter-spacing', 'text-transform', 'line-height'];
+	const BOX_STYLE = ['height', 'padding-top', 'padding-bottom', 'margin-top', 'margin-bottom', 'align-items'];
+	const styleDiffs = (part, ours, steams, properties) => {
+		if (!ours || !steams) return [];
+		const a = getComputedStyle(ours);
+		const b = getComputedStyle(steams);
+		return properties.filter((p) => a.getPropertyValue(p) !== b.getPropertyValue(p))
+			.map((p) => part + ' ' + p + ' ' + a.getPropertyValue(p) + " differs from Steam's " + b.getPropertyValue(p));
+	};
 	return JSON.stringify({
 		name: title(),
 		appId: openAppId(),
@@ -293,6 +313,13 @@ const PAGE_PROBE = (mode) => String.raw`(() => {
 		iconBox: box(badgeSvg),
 		achievementsIconBox: box(achievements?.querySelector('svg')),
 		iconBottom: shapeBottom(badgeSvg),
+		iconColor: colorOf(badgeSvg),
+		steamIconColor: colorOf(steamSvg),
+		styleDiffs: [
+			...styleDiffs('label', textLines[0], steamLines[0], TEXT_STYLE),
+			...styleDiffs('date', textLines[1], steamLines[1], TEXT_STYLE),
+			...styleDiffs('box', statBox(badge), statBox(steamIconStat), BOX_STYLE),
+		],
 		textBaseline: baseline(textLines[1]),
 	});
 })()`;
@@ -449,6 +476,10 @@ function checkGifted(page, license, timing, maxPopinFrames) {
 		&& !(close(page.iconBox[0], page.achievementsIconBox[0], 0.5) && close(page.iconBox[1], page.achievementsIconBox[1], 0.5))) {
 		problems.push(`icon box ${page.iconBox.join('-')} differs from Achievements ${page.achievementsIconBox.join('-')}`);
 	}
+	if (page.iconBox && page.steamIconColor && page.iconColor !== page.steamIconColor) {
+		problems.push(`icon colour ${page.iconColor} differs from Steam's ${page.steamIconColor}`);
+	}
+	problems.push(...(page.styleDiffs || []));
 	if (page.iconBottom !== null && page.textBaseline !== null && !close(page.iconBottom, page.textBaseline, 1.5)) {
 		problems.push(`icon bottom ${page.iconBottom} is off the text baseline ${page.textBaseline}`);
 	}

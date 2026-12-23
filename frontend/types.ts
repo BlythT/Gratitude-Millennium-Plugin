@@ -19,18 +19,21 @@ export const UI_CLASSES = {
 // Steam DOM selectors. Each matches the element in any generation of the client.
 const GAME_NAME = anySetSelector(STEAM_CLASS_SETS, ['gameName']);
 const PLAYTIME_STAT = anySetSelector(STEAM_CLASS_SETS, ['stat', 'playtimeStat']);
+const STAT = anySetSelector(STEAM_CLASS_SETS, ['stat']);
 
 export const SELECTORS = {
   standard: {
     gameName: GAME_NAME,
     tooltipContainer: anySetSelector(STEAM_CLASS_SETS, ['statsRow']),
     playtimeTooltip: PLAYTIME_STAT,
+    stat: STAT,
   },
 
   bigPicture: {
     gameName: GAME_NAME,
     tooltipContainer: anySetSelector(STEAM_CLASS_SETS, ['bigPictureStatsRow']),
     playtimeTooltip: PLAYTIME_STAT,
+    stat: STAT,
   },
 };
 
