@@ -9,7 +9,7 @@
 		"test:steam-classes": "node ./tools/steam-classes-check.mjs",
 		"i18n:review": "node ./tools/i18n-review.mjs",
 		"release": "node ./tools/release.mjs",
-		"test:lua": "lua tools/test_cache_merger.lua && lua tools/test_browser_hooks.lua && lua tools/test_json_guard.lua && lua tools/test_json_store.lua",
+		"test:lua": "lua tools/test_cache_merger.lua && lua tools/test_browser_hooks.lua && lua tools/test_json_guard.lua && lua tools/test_json_store.lua && lua tools/test_data_dir.lua",
 		"type-check": "tsc --project frontend/tsconfig.json --noEmit && tsc --project webkit/tsconfig.json --noEmit",
 		"lint": "eslint .",
 		"test": "vitest run"
