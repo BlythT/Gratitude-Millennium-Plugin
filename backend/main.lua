@@ -10,12 +10,26 @@ local json_guard = require("lib.json_guard")
 local cache_merger = require("lib.cache_merger")
 local browser_hooks = require("lib.browser_hooks")
 
-local cacheStore = JsonStore.new("gratitude_cache.json", "Game license cache")
-local consentStore = JsonStore.new("gratitude_consent.json", "Consent state")
-local giverStore = JsonStore.new("gratitude_givers.json", "Giver store")
-local friendsStore = JsonStore.new("gratitude_friends.json", "Friends cache")
-local settingsStore = JsonStore.new("gratitude_settings.json", "Settings store")
-local giftHistoryStore = JsonStore.new("gratitude_gift_history.json", "Gift history")
+local data_dir = require("lib.data_dir")
+
+-- Up to v1.4.3 the files were in the plugin's backend folder, which goes when the plugin is
+-- uninstalled. See lib/data_dir.lua.
+local LEGACY_DIR = utils.get_backend_path()
+local DATA_DIR = data_dir.ensure(millennium, fs, logger, LEGACY_DIR)
+local STORE_FILES = {
+    "gratitude_cache.json",
+    "gratitude_consent.json",
+    "gratitude_friends.json",
+    "gratitude_gift_history.json",
+    "gratitude_givers.json",
+    "gratitude_settings.json",
+}
+local cacheStore = JsonStore.new(DATA_DIR, "gratitude_cache.json", "Game license cache")
+local consentStore = JsonStore.new(DATA_DIR, "gratitude_consent.json", "Consent state")
+local giverStore = JsonStore.new(DATA_DIR, "gratitude_givers.json", "Giver store")
+local friendsStore = JsonStore.new(DATA_DIR, "gratitude_friends.json", "Friends cache")
+local settingsStore = JsonStore.new(DATA_DIR, "gratitude_settings.json", "Settings store")
+local giftHistoryStore = JsonStore.new(DATA_DIR, "gratitude_gift_history.json", "Gift history")
 
 -- Global caches (in-memory)
 local GameLicenseCache = {}
@@ -758,6 +772,15 @@ end
 
 local function on_load()
     print("Gratitude plugin loaded")
+
+    -- Before anything is read: bring the files over from the old folder, the first time
+    if DATA_DIR ~= LEGACY_DIR then
+        local ok, result = pcall(data_dir.adopt_legacy_files, fs, logger, DATA_DIR, { LEGACY_DIR }, STORE_FILES)
+        if not ok then
+            logger:error("Couldn't copy the data files from " .. LEGACY_DIR .. ": " .. tostring(result))
+        end
+    end
+    logger:info("Data folder: " .. DATA_DIR)
 
     -- Load existing cache and consent data from disk
     load_cache_from_file()

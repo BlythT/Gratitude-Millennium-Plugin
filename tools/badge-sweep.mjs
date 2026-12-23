@@ -24,7 +24,7 @@
 // http://127.0.0.1:8080. Close any DevTools window attached to Steam first: an attached target
 // can't be connected to.
 //
-// Usage: npm run test:badges -- --cache "<Steam>/millennium/plugins/gratitude/backend/gratitude_cache.json"
+// Usage: npm run test:badges -- --cache "<Steam>/millennium/data/gratitude/gratitude_cache.json"
 //   --account <id>     Steam account ID in the cache (default: the only one in it)
 //   --only <ids>       Comma-separated app IDs to check instead of every gifted game (no controls)
 //   --controls <n>     Non-gifted and borrowed games to check for no badge (default 5 of each)
