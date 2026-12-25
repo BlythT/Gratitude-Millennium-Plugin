@@ -51,11 +51,11 @@ describe('finding Steam\'s friend chooser parts', () => {
 		const missing = missingFriendParts(files);
 		expect(missing).toHaveLength(2);
 		expect(missing[0]).toContain("the combobox's field");
-		expect(missing[1]).toBe("the friends list's steamid64");
+		expect(missing[1]).toBe("Steam's steamid64");
 	});
 
 	it("doesn't take a longer name for a field", () => {
-		expect(missingFriendParts('x.all_friends_accountids')).toContain("the friends list's all_friends");
+		expect(missingFriendParts('x.all_friends_accountids')).toContain("Steam's all_friends");
 	});
 });
 

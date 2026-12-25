@@ -40,7 +40,7 @@ Key areas:
 
 - Frontend reads persisted data through Millennium callables and local cache helpers.
 - If a backend call takes multiple params, be careful: Lua may receive them in a reordered sequence.
-- After mutating giver or friends data, make sure any frontend cache is invalidated or refreshed.
+- After mutating giver data, make sure any frontend cache is invalidated or refreshed.
 
 ## Working Safely
 

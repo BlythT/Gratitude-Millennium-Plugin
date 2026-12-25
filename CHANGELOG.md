@@ -11,11 +11,13 @@ All notable changes to this project will be documented in this file.
 - A friend picked from the list is saved with their SteamID, including friends with a custom profile link, and without a second name in brackets.
 - The gift details show a friend's picture and name the way Steam does.
 - If a Steam update changes the controls Gratitude borrows, the gifter window shows plain name and profile fields instead.
+- Gratitude no longer reads your Steam Community friends page or keeps a copy of your friends list. When it needs to know which friend a custom profile link belongs to, it asks Steam, and doesn't save the answer. The `gratitude_friends.json` file left by an earlier version is deleted when Gratitude starts.
 
 ### Removed
 
 - The "Show Steam links" setting. The profile field is now always there when you enter a gifter by hand.
 - The "Fetch Friends" button in the gifter window, as the list comes straight from Steam.
+- The friends count in Gratitude's settings.
 
 ## v1.5.1 - 2026-12-27
 

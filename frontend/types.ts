@@ -71,17 +71,3 @@ export type GiverData = {
   createdAt: number;
   updatedAt: number;
 };
-
-export type FriendRecord = {
-  steamID64: string;
-  profileUrl?: string;
-  displayName: string;
-  nicknameOrAlias?: string | null;
-  avatarUrl?: string;
-  updatedAt: number;
-};
-
-export type FriendsCacheSnapshot = {
-  friends: FriendRecord[];
-  updatedAt: number;
-};

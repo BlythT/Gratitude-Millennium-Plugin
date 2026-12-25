@@ -58,6 +58,22 @@ export function normalizeProfileUrl(url: string | undefined): string {
 	return (url ?? '').trim().replace(/\/+$/, '').toLowerCase();
 }
 
+// What is read from an account in Steam's player link details. profile_url is only the custom name,
+// not a whole URL
+export interface LinkedAccount {
+	steamid?: string;
+	profile_url?: string;
+}
+
+// SteamID64s by custom profile link, keyed in normalizeProfileUrl's form so saved links match
+export function customLinkOwners(accounts: LinkedAccount[]): Map<string, string> {
+	const owners = new Map<string, string>();
+	for (const account of accounts) {
+		if (account.steamid && account.profile_url) owners.set(normalizeProfileUrl(`https://steamcommunity.com/id/${account.profile_url}`), account.steamid);
+	}
+	return owners;
+}
+
 // Who sent a gift, as far as is known: their SteamID64 and the name to show
 export interface Sender {
 	steamID64?: string;

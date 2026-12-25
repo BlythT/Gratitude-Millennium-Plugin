@@ -22,9 +22,9 @@ Millennium plugins operate across three distinct environments. Each surface has 
 graph TD
     subgraph Webkit Context [Steam Web Views Sandbox]
         W[webkit/index.tsx] -->|fetch HTML / Credentials| S[store.steampowered.com/account/licenses]
-        W -->|fetch HTML / Credentials| C[steamcommunity.com/my/friends]
+        W -->|fetch HTML / Credentials| C[steamcommunity.com/my/inventoryhistory]
         W -->|callable: SetGameLicenseData| B
-        W -->|callable: SetFriendsCache| B
+        W -->|callable: SetGiftHistory| B
     end
 
     subgraph Backend Context [Host Node/Lua Runner]
@@ -32,7 +32,7 @@ graph TD
         B -->|io.open / fs| D1[(gratitude_cache.json)]
         B -->|io.open / fs| D2[(gratitude_consent.json)]
         B -->|io.open / fs| D3[(gratitude_givers.json)]
-        B -->|io.open / fs| D4[(gratitude_friends.json)]
+        B -->|io.open / fs| D4[(gratitude_gift_history.json)]
         B -->|io.open / fs| D5[(gratitude_settings.json)]
     end
 
@@ -46,7 +46,7 @@ graph TD
         UI -->|Open Modal| G_Mod[frontend/components/GiverModal.tsx]
         G_Mod --> Chooser[frontend/components/GifterChooser.tsx]
         Chooser -->|Steam's components and friends list| Parts[frontend/steam/friendParts.ts]
-        G_Mod -->|Match custom profile links| FriendCache[frontend/injection/friendscache.ts]
+        G_Mod -->|Match custom profile links| Links[frontend/steam/profileLinks.ts]
         G_Mod -->|Read/Write Giver| GiverCache[frontend/injection/givercache.ts]
     end
 ```
@@ -85,8 +85,8 @@ The frontend also reads the Steam client's own license list by running the conso
 ### 3.2b Gifters From the Inventory History
 Gifts received until about 2019 went through the Steam inventory, and the Community inventory history lists them as "Received a gift from <name>" with a link to the sender's profile. The history can be read from any date (its `cursor[time]`), so webkit reads only the pages around each gift license dated before 2020, a page every 3 seconds ([gift-history-search.ts](lib/gift-history-search.ts)), and reads the whole history back from 2020 only when that finds nothing. It saves those gifts with `SetGiftHistory` (`gratitude_gift_history.json`), added to any found before. The search runs by itself once, in a hidden `SteamClient.BrowserView` that [historysearch.ts](frontend/injection/historysearch.ts) opens two minutes after Steam starts, when the history hasn't been searched and there are gift licenses from before 2020; webkit reports each step with `SetGiftSearchStatus`, and the view is closed when it finishes or makes no progress for five minutes. The settings button runs it again in a visible page (`?gratitude_import=1`). Community pages load Prototype.js, which replaces `Array.prototype.entries`, so webkit code there uses index loops. The frontend ([gifthistory.ts](frontend/injection/gifthistory.ts), [gift-history.ts](lib/gift-history.ts)) pairs each with the gift license added at the same minute (or by package ID for "Unknown package N"), identifies the sender from the profile link and the friends list, and saves a gifter with source `steam-history` for each Library game in that license that has none. A gifter the user entered is never replaced.
 
-### 3.3 Friends Scraping & Giver Association
-1. **Friends Sync**: The frontend reads friends from the Steam client (`g_FriendsUIApp.FriendStore.all_friends`, mapped in [client-friends.ts](lib/client-friends.ts)) first. As a fallback, and for custom profile links the client doesn't load, when webkit runs on `https://steamcommunity.com`, it fetches the user's friend list page (`https://steamcommunity.com/my/friends/`) to scrape SteamID64s, display names, custom aliases, and avatar URLs. This is saved to `gratitude_friends.json`.
+### 3.3 Friends & Giver Association
+1. **Friends**: The frontend reads Steam's live friends list (`g_FriendsUIApp.FriendStore.all_friends`); no copy is saved. Friend objects don't have custom profile links, so [profileLinks.ts](frontend/steam/profileLinks.ts) requests them with `Player.GetPlayerLinkDetails` over the client's connection, 100 friends at a time, and keeps them in memory for the session. A sender or gifter who is no longer a friend and is known only by a custom link gets no SteamID.
 2. **Giver Dialog**: Clicking the text of the injected Gifted badge opens [GiverModal.tsx](frontend/components/GiverModal.tsx).
 3. **Friend Chooser**: [GifterChooser.tsx](frontend/components/GifterChooser.tsx) is built from the Steam client's own combobox, friend row and player picture-and-name, and lists Steam's live friends list, ordered as chat's friend picker orders it. The components are internal to Steam, so they're recognised by text in their code ([steam-friend-parts.ts](lib/steam-friend-parts.ts), [friendParts.ts](frontend/steam/friendParts.ts)). The friend row has no distinctive text, so it's read from the friend picker's module by the minified name the picker's code uses for it. Non-friends are typed into plain name and profile fields, which are also the fallback when a part can't be found or throws.
 4. **Annotation Persistence**: Saving details maps the game's license key to the gifter details in `gratitude_givers.json`.
@@ -112,7 +112,7 @@ Since Steam installations can be shared by multiple users, all state data is par
 - `gratitude_cache.json` keys licenses per Steam ID.
 - `gratitude_givers.json` keys giver info per Steam ID, then by license.
 - `gratitude_consent.json` maintains consent flags per Steam ID.
-- `gratitude_friends.json` isolates friends lists per Steam ID.
+- `gratitude_gift_history.json` keys inventory history gifts per Steam ID.
 - `gratitude_settings.json` houses settings per Steam ID.
 
 ### 4.2b Where The Data Files Are
@@ -151,9 +151,10 @@ Injected components must appear in the same frame as the Steam markup they attac
 - [frontend/components/GiverModal.tsx](frontend/components/GiverModal.tsx): Popup window for inputting gifter details, notes, and profile links.
 - [frontend/components/GifterChooser.tsx](frontend/components/GifterChooser.tsx): The dialog's friend chooser and plain name fields.
 - [frontend/steam/friendParts.ts](frontend/steam/friendParts.ts): Finds Steam's chooser components and reads its friends list.
+- [frontend/steam/profileLinks.ts](frontend/steam/profileLinks.ts): Asks Steam for friends' custom profile links.
 - [lib/steam-friend-parts.ts](lib/steam-friend-parts.ts): The patterns Steam's components are recognised by, friend ordering and profile link parsing.
 - [frontend/components/ConsentModal.tsx](frontend/components/ConsentModal.tsx): Overlay asking users for authorization to read/write license history.
-- [webkit/index.tsx](webkit/index.tsx): Embedded web scraper. Queries Steam store licenses and community friends lists.
+- [webkit/index.tsx](webkit/index.tsx): Embedded web scraper. Queries Steam store licenses and the Community inventory history.
 - [lib/license-matching.js](lib/license-matching.js): Pure JS normalization and string comparison logic for identifying gifted games.
 - [lib/steamid.ts](lib/steamid.ts): Utility for translating between SteamID64 and 32-bit Account IDs across contexts.
 - [tools/license-match-report.mjs](tools/license-match-report.mjs): Testing script to execute matches on offline HTML snapshots and output statistics.

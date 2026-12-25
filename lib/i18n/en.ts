@@ -53,7 +53,7 @@ export const en = {
 	'settings.historyLabel': 'Gift History',
 	'settings.historyNotReady': 'Gift History not initialized! Please visit the Store page and come back.',
 	'settings.cachesLabel': 'Scraped Caches',
-	'settings.cachesCounts': 'Licenses: {licenses} | Friends: {friends}',
+	'settings.cachesCounts': 'Licenses: {licenses}',
 	'settings.clearCaches': 'Clear Scraped Caches',
 	'settings.yourData': 'Your Data',
 	'settings.yourDataDescription': 'Saved gifters: {count}. Found in your Steam history: {history}. These are never cleared automatically.',
@@ -74,7 +74,6 @@ export const en = {
 
 	// The sync overlay on Steam Store and Community pages
 	'sync.titleLicenses': 'Gratitude: Syncing Licenses',
-	'sync.titleFriends': 'Gratitude: Syncing Friends',
 	'sync.connecting': 'Connecting to the Steam Store...',
 	'sync.licenses': 'Syncing licenses...',
 	'sync.licensesPage': 'Syncing licenses (page {page} of {pages})...',
@@ -83,11 +82,6 @@ export const en = {
 	'sync.busy': 'Steam is busy. Trying page {page} again in {seconds}s...',
 	'sync.complete': 'Sync complete! Returning to Library...',
 	'sync.incomplete': "Sync didn't finish, so some gift data may be missing. Please try again later.",
-	'sync.friendsFetching': 'Fetching friends list from Steam...',
-	'sync.friendsFailed': "Couldn't fetch your friends list.",
-	'sync.friendsNone': 'No friends list found.',
-	'sync.friendsReading': 'Reading friends list...',
-	'sync.friendsSaveFailed': "Couldn't save your friends list.",
 } as const;
 
 export type MessageKey = keyof typeof en;

@@ -12,7 +12,6 @@ Runtime data files, kept in `<Steam>/millennium/data/gratitude/`, or on macOS in
 
 - `gratitude_cache.json`
 - `gratitude_consent.json`
-- `gratitude_friends.json`
 - `gratitude_givers.json`
 - `gratitude_gift_history.json`
 - `gratitude_settings.json`
@@ -24,7 +23,6 @@ These JSON files are runtime state, not source files. Avoid editing or deleting 
 - Persist per-account license cache
 - Persist per-account consent state
 - Persist per-account giver records
-- Persist per-account friends cache
 - Expose callable methods used by `frontend/` and `webkit/`
 
 ## Important Backend Rules
@@ -33,7 +31,7 @@ These JSON files are runtime state, not source files. Avoid editing or deleting 
 - Keep license cache shape compatible with frontend expectations:
   - input from webkit: `{ item, date, acquisition }`
   - stored cache: `{ [gameName]: { date, acquisition } }`
-- Keep giver and friends data isolated per Steam account.
+- Keep giver data isolated per Steam account.
 - Native file access belongs here, not in `frontend/` or `webkit/`.
 
 ## Callable Gotcha
@@ -61,4 +59,3 @@ Repo-specific rule:
   - consent save/load
   - cache clear and repopulate
   - giver add/edit/delete
-  - friends cache save/load

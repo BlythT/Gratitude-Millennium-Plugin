@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isReceivedGiftFrom, parseHistoryDate, licenseForGift, gifterAssignments, steamID64FromAccountId, steamID64FromProfileUrl, normalizeProfileUrl, type HistoryGift } from './gift-history';
+import { isReceivedGiftFrom, parseHistoryDate, licenseForGift, gifterAssignments, steamID64FromAccountId, steamID64FromProfileUrl, normalizeProfileUrl, customLinkOwners, type HistoryGift } from './gift-history';
 import type { ClientLicense } from './client-licenses';
 
 const at = (y: number, mo: number, d: number, h: number, mi: number, s = 0) => new Date(y, mo, d, h, mi, s).getTime() / 1000;
@@ -17,6 +17,18 @@ const licenses: ClientLicense[] = [
 ];
 const gift = (date: string, items: string[], extra: Partial<HistoryGift> = {}): HistoryGift => ({
 	date, items, senderName: 'Sam Example', senderProfileUrl: 'https://steamcommunity.com/id/sam-example', senderAccountId: 12345678, ...extra,
+});
+
+describe('customLinkOwners', () => {
+	it('maps each custom link to its SteamID, whatever the case or trailing slash', () => {
+		const owners = customLinkOwners([
+			{ steamid: '76561198000000001', profile_url: 'Sam-Example' },
+			{ steamid: '76561198000000002', profile_url: '' },
+			{ steamid: '76561198000000003' },
+		]);
+		expect(owners.size).toBe(1);
+		expect(owners.get(normalizeProfileUrl('https://steamcommunity.com/id/sam-example/'))).toBe('76561198000000001');
+	});
 });
 
 describe('isReceivedGiftFrom', () => {

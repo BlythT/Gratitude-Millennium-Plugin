@@ -8,7 +8,6 @@ import { injectionEngine } from './lib/framework/InjectionEngine';
 import { GiftBadge } from './components/GiftBadge';
 import { isTruthy } from './utils/truthy';
 import { gameLicenseCache } from './injection/gamelicensecache';
-import { friendsCache } from './injection/friendscache';
 import { giverCache } from './injection/givercache';
 import { loadClientLicenses } from './injection/clientlicenses';
 import { useState, useEffect } from 'react';
@@ -28,7 +27,6 @@ const SettingsContent = () => {
 	const steamUserID = getCurrentAccountID() || '';
 	const [isLoading, setIsLoading] = useState(true);
 	const [licenseCount, setLicenseCount] = useState(0);
-	const [friendCount, setFriendCount] = useState(0);
 	const [giverCount, setGiverCount] = useState(0);
 	const [historyGiverCount, setHistoryGiverCount] = useState(0);
 	const [hasConsent, setHasConsent] = useState<boolean | null>(true);
@@ -63,9 +61,6 @@ const SettingsContent = () => {
 				setLicenseCount(Object.keys(entries).length);
 			}
 
-			const friendsData = await friendsCache.getData(steamID);
-			setFriendCount(friendsData?.friends?.length || 0);
-
 			const giversData = await giverCache.getAll(steamID);
 			setGiverCount(giversData?.size || 0);
 			setHistoryGiverCount(giversData ? [...giversData.values()].filter((giver) => giver.source === 'steam-history').length : 0);
@@ -78,11 +73,9 @@ const SettingsContent = () => {
 		try {
 			const steamID = getCurrentAccountID() || '';
 			const successLicense = await gameLicenseCache.clearCache(steamID);
-			const successFriends = await friendsCache.clearCache(steamID);
-			if (isTruthy(successLicense) || isTruthy(successFriends)) {
+			if (isTruthy(successLicense)) {
 				log('Caches cleared successfully');
 				setLicenseCount(0);
-				setFriendCount(0);
 			}
 		} catch (error) {
 			logError('Error clearing cache:', error);
@@ -148,7 +141,7 @@ const SettingsContent = () => {
 				<>
 					<Field
 						label={t('settings.cachesLabel')}
-						description={t('settings.cachesCounts', { licenses: licenseCount.toLocaleString(uiLanguage()), friends: friendCount.toLocaleString(uiLanguage()) })}
+						description={t('settings.cachesCounts', { licenses: licenseCount.toLocaleString(uiLanguage()) })}
 						bottomSeparator="standard"
 						childrenLayout="below"
 					>

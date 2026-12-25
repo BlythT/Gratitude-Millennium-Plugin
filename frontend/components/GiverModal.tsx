@@ -2,14 +2,14 @@ import { ConfirmModal, DialogLabel, showModal } from '@steambrew/client';
 import { t, giftDate as formatDate, uiLanguage } from '../i18n';
 import React, { useEffect, useState, ReactNode } from 'react';
 import { log, logError } from '../../lib/logger';
-import { friendsCache } from '../injection/friendscache';
 import { giverCache } from '../injection/givercache';
 import { isTruthy } from '../utils/truthy';
-import type { FriendRecord, FriendsCacheSnapshot, GiverData, GiverSource } from '../types';
+import type { GiverData, GiverSource } from '../types';
 import { GifterChooser, SteamPartBoundary } from './GifterChooser';
 import { steamFriendParts, type FriendParts } from '../steam/friendParts';
 import { parseProfileEntry } from '../../lib/steam-friend-parts';
-import { steamID64FromProfileUrl } from '../../lib/gift-history';
+import { normalizeProfileUrl, steamID64FromProfileUrl } from '../../lib/gift-history';
+import { friendCustomLinks } from '../steam/profileLinks';
 
 type GiverModalOptions = {
 	parentWindow: EventTarget;
@@ -85,27 +85,6 @@ function buildProfileUrl(giver?: GiverData | null): string | null {
 	return null;
 }
 
-function findLinkedFriend(
-	friendsSnapshot: FriendsCacheSnapshot | null,
-	giver?: GiverData | null,
-): FriendRecord | null {
-	if (!friendsSnapshot || !giver) {
-		return null;
-	}
-
-	return friendsSnapshot.friends.find((friend) => {
-		if (giver.steamID64 && friend.steamID64 === giver.steamID64) {
-			return true;
-		}
-
-		if (giver.profileUrl && friend.profileUrl && friend.profileUrl === giver.profileUrl) {
-			return true;
-		}
-
-		return false;
-	}) ?? null;
-}
-
 // Anything parseProfileEntry can't read is kept as typed, so nothing the user entered is lost
 function profileOf(profileField: string): { steamID64?: string; profileUrl?: string } {
 	const trimmed = profileField.trim();
@@ -129,32 +108,23 @@ function GiverModalContent({
 	);
 	const [notes, setNotes] = useState(existingGiver?.notes ?? '');
 	const [source, setSource] = useState<GiverSource>(existingGiver?.source ?? 'manual');
-	const [friendsSnapshot, setFriendsSnapshot] = useState<FriendsCacheSnapshot | null>(null);
+	const [linkedFriendID, setLinkedFriendID] = useState<string | undefined>(undefined);
 	const [isSaving, setIsSaving] = useState(false);
 	const [statusMessage, setStatusMessage] = useState<string | null>(null);
 	const [isEditing, setIsEditing] = useState(!existingGiver);
 
-	// Both views need this, to match a gifter saved with only a custom link to a friend
+	// A gifter saved with only a custom profile link gets a SteamID if a friend owns that link
 	useEffect(() => {
+		const link = existingGiver?.profileUrl;
+		if (!link || existingGiver?.steamID64 || steamID64FromProfileUrl(link)) return;
 		let disposed = false;
-
-		const loadDetailFriend = async () => {
-			try {
-				const snapshot = await friendsCache.getData(steamUserID, false);
-				if (!disposed) {
-					setFriendsSnapshot(snapshot);
-				}
-			} catch (error) {
-				logError('Error loading friend snapshot for detail view:', error);
-			}
-		};
-
-		loadDetailFriend();
-
+		void friendCustomLinks().then((owners) => {
+			if (!disposed) setLinkedFriendID(owners.get(normalizeProfileUrl(link)));
+		});
 		return () => {
 			disposed = true;
 		};
-	}, [steamUserID]);
+	}, [existingGiver]);
 
 	const handleSave = async () => {
 		if (!displayName.trim()) {
@@ -243,14 +213,13 @@ function GiverModalContent({
 
 
 	const linkedProfileUrl = buildProfileUrl(existingGiver);
-	const linkedFriend = findLinkedFriend(friendsSnapshot, existingGiver);
 
 	// Steam's picture and name need a SteamID, which a custom link only gives through a friend match
-	const linkedSteamID = existingGiver?.steamID64 ?? steamID64FromProfileUrl(existingGiver?.profileUrl) ?? linkedFriend?.steamID64;
+	const linkedSteamID = existingGiver?.steamID64 ?? steamID64FromProfileUrl(existingGiver?.profileUrl) ?? linkedFriendID;
 	// Swap that link for the friend's SteamID, so the editor's combobox shows them selected
 	useEffect(() => {
-		if (linkedFriend && existingGiver?.profileUrl && profileField === existingGiver.profileUrl) setProfileField(linkedFriend.steamID64);
-	}, [linkedFriend]);
+		if (linkedFriendID && existingGiver?.profileUrl && profileField === existingGiver.profileUrl) setProfileField(linkedFriendID);
+	}, [linkedFriendID]);
 	const handleOpenLinkedProfile = () => {
 		if (!linkedProfileUrl) {
 			return;

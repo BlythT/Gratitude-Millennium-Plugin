@@ -47,8 +47,8 @@ export const STEAM_FRIEND_PARTS = {
 
 export type SteamPartName = keyof typeof STEAM_FRIEND_PARTS;
 
-// What is read from Steam's friends list, for the daily check to look for
-export const STEAM_FRIEND_FIELDS = ['all_friends', 'GetFriendLastChatTime', 'DefaultFriendSortComparator', 'BMatchesSearchString', 'steamid64', 'display_name'];
+// Names used to read Steam's friends list and player link details, for the daily check to look for
+export const STEAM_FRIEND_FIELDS = ['all_friends', 'GetFriendLastChatTime', 'DefaultFriendSortComparator', 'BMatchesSearchString', 'steamid64', 'display_name', 'GetServiceTransport', 'GetPlayerLinkDetails', 'profile_url'];
 
 export function matchesPart(source: string, part: SteamPart): boolean {
 	return part.needles.every((needle) => needle.test(source)) && !(part.excludes ?? []).some((exclude) => exclude.test(source));
@@ -68,7 +68,7 @@ export function missingFriendParts(steamUiText: string): string[] {
 		if (absent.length) missing.push(`${part.what} (${absent.map((needle) => needle.source).join(', ')})`);
 	}
 	for (const field of STEAM_FRIEND_FIELDS) {
-		if (!new RegExp(`(?<![\\w$])${field}(?![\\w$])`).test(steamUiText)) missing.push(`the friends list's ${field}`);
+		if (!new RegExp(`(?<![\\w$])${field}(?![\\w$])`).test(steamUiText)) missing.push(`Steam's ${field}`);
 	}
 	return missing;
 }

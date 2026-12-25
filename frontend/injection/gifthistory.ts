@@ -3,7 +3,8 @@ import { log, logError } from '../../lib/logger';
 import { gifterAssignments, normalizeProfileUrl, steamID64FromAccountId, steamID64FromProfileUrl, type HistoryGift } from '../../lib/gift-history';
 import { loadClientLicenses } from './clientlicenses';
 import { giverCache } from './givercache';
-import { friendsCache } from './friendscache';
+import { steamFriends } from '../steam/friendParts';
+import { friendCustomLinks } from '../steam/profileLinks';
 
 // Fills in gifters from the gifts the Community inventory history recorded (saved by the webkit
 // import, see webkit/index.tsx), paired with the user's gift licenses. Only games without a gifter
@@ -61,9 +62,8 @@ export function applyGiftHistory(steamUserID: string): Promise<number> {
 				}
 			}
 			if (unrecorded.length) await markGiftHistoryFilled({ appIdsJson: JSON.stringify(unrecorded), steamUserID }).catch(() => false);
-			const friends = (await friendsCache.getData(steamUserID).catch(() => null))?.friends ?? [];
-			const friendById = new Map(friends.map((f) => [f.steamID64, f]));
-			const friendByProfile = new Map(friends.filter((f) => f.profileUrl).map((f) => [normalizeProfileUrl(f.profileUrl), f]));
+			const linkOwners = await friendCustomLinks();
+			const friendById = new Map(steamFriends().map((friend) => [friend.steamid64, friend]));
 
 			// A game has a gifter when one is saved under its App ID, or under its name or for its title
 			// (older records were keyed by the game's or the license's name). A game filled in before
@@ -78,14 +78,13 @@ export function applyGiftHistory(steamUserID: string): Promise<number> {
 				licenses,
 				(appId) => appOverview(appId)?.app_type === 1,
 				hasGifter,
-				// The history links the sender's profile but has no account ID: a /profiles/ link carries
-				// the SteamID, and a custom /id/ link is matched to a friend, who also gives the label
+				// Without an account ID from the history, a /profiles/ link contains the SteamID and a custom
+				// /id/ link is matched to a friend. A friend is shown by the name Steam has for them now.
 				(gift) => {
-					const id = steamID64FromAccountId(gift.senderAccountId) ?? steamID64FromProfileUrl(gift.senderProfileUrl);
-					const friend = (id && friendById.get(id)) || friendByProfile.get(normalizeProfileUrl(gift.senderProfileUrl));
-					return friend
-						? { steamID64: friend.steamID64, displayName: friend.displayName }
-						: { steamID64: id, displayName: gift.senderName };
+					const id = steamID64FromAccountId(gift.senderAccountId)
+						?? steamID64FromProfileUrl(gift.senderProfileUrl)
+						?? linkOwners.get(normalizeProfileUrl(gift.senderProfileUrl));
+					return { steamID64: id, displayName: (id && friendById.get(id)?.display_name) || gift.senderName };
 				},
 			);
 
