@@ -1,10 +1,12 @@
 name: Steam class names
 
 # Steam can rename the classes Gratitude finds the Library's stats row by, which stops the badge
-# showing with no error. This downloads the current stable and beta Steam clients' UI files from
-# Valve each day and checks the names in lib/steam-classes.ts are still there. A rename usually
-# reaches the beta first, so the beta check gives time to add the new names before most people
-# get them. While both clients ship the same UI files, they are downloaded and checked once.
+# showing with no error. The gifter window's friend chooser is also built from Steam's internal
+# components, and falls back to plain fields if Steam changes them. This downloads the current
+# stable and beta Steam clients' UI files from Valve each day and checks the names in
+# lib/steam-classes.ts and the text in lib/steam-friend-parts.ts are still there. A change usually
+# reaches the beta first, so the beta check gives time to update before most people get it. While both
+# clients ship the same UI files, they are downloaded and checked once.
 # When the check fails it opens an issue, or comments on the one already open; the output in the
 # issue says which client failed.
 #
@@ -43,11 +45,11 @@ jobs:
         if: failure()
         env:
           GH_TOKEN: ${{ github.token }}
-          TITLE: "Steam no longer has the class names Gratitude looks for"
+          TITLE: "Steam has changed something Gratitude relies on"
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           {
-            echo "The daily check of Steam's stable and beta clients failed. If Steam renamed its classes, the Gifted badge has stopped showing on the client marked FAILED below."
+            echo "The daily check of Steam's stable and beta clients failed. The output below marks what failed with FAILED, under the client it failed on."
             echo
             echo '```'
             cat check-output.txt 2>/dev/null || echo '(the check produced no output)'
@@ -55,7 +57,11 @@ jobs:
             echo
             echo "Run: $RUN_URL"
             echo
-            echo 'To fix it, add a set with the new names to `lib/steam-classes.ts`. The note at the top of that file says how.'
+            echo 'If class names are missing, the Gifted badge has stopped showing on that client. Add a set with the new names to `lib/steam-classes.ts`.'
+            echo
+            echo 'If friend chooser parts are missing, the gifter window may only show its plain name fields. Update `lib/steam-friend-parts.ts`.'
+            echo
+            echo 'The note at the top of each file says how.'
           } > body.md
           existing=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"$TITLE\"" --json number --jq '.[0].number')
           if [ -n "$existing" ]; then

@@ -1,13 +1,15 @@
-import { ConfirmModal, DialogLabel, TextField, showModal } from '@steambrew/client';
+import { ConfirmModal, DialogLabel, showModal } from '@steambrew/client';
 import { t, giftDate as formatDate, uiLanguage } from '../i18n';
 import React, { useEffect, useState, ReactNode } from 'react';
 import { log, logError } from '../../lib/logger';
 import { friendsCache } from '../injection/friendscache';
 import { giverCache } from '../injection/givercache';
-import { useSettings } from '../settings';
 import { isTruthy } from '../utils/truthy';
 import type { FriendRecord, FriendsCacheSnapshot, GiverData, GiverSource } from '../types';
-import { FriendSelector } from './FriendSelector';
+import { GifterChooser, SteamPartBoundary } from './GifterChooser';
+import { steamFriendParts, type FriendParts } from '../steam/friendParts';
+import { parseProfileEntry } from '../../lib/steam-friend-parts';
+import { steamID64FromProfileUrl } from '../../lib/gift-history';
 
 type GiverModalOptions = {
 	parentWindow: EventTarget;
@@ -21,6 +23,8 @@ type GiverModalOptions = {
 };
 
 type GiverModalProps = GiverModalOptions & {
+	// Steam's friend chooser parts, or null to use plain fields
+	parts: FriendParts | null;
 	closeModal: () => void;
 };
 
@@ -102,24 +106,11 @@ function findLinkedFriend(
 	}) ?? null;
 }
 
-function isSteamID64(value: string): boolean {
-	return /^\d{17}$/.test(value.trim());
+// Anything parseProfileEntry can't read is kept as typed, so nothing the user entered is lost
+function profileOf(profileField: string): { steamID64?: string; profileUrl?: string } {
+	const trimmed = profileField.trim();
+	return parseProfileEntry(trimmed) ?? (trimmed ? { profileUrl: trimmed } : {});
 }
-
-function normalizeProfileField(value: string): { steamID64?: string; profileUrl?: string } {
-	const trimmed = value.trim();
-	if (!trimmed) {
-		return {};
-	}
-
-	if (isSteamID64(trimmed)) {
-		return { steamID64: trimmed };
-	}
-
-	return { profileUrl: trimmed };
-}
-
-
 
 function GiverModalContent({
 	steamUserID,
@@ -129,9 +120,9 @@ function GiverModalContent({
 	existingGiver,
 	onSaved,
 	onDeleted,
+	parts,
 	closeModal,
 }: GiverModalProps) {
-	const [settings] = useSettings(steamUserID);
 	const [displayName, setDisplayName] = useState(existingGiver?.displayName ?? '');
 	const [profileField, setProfileField] = useState(
 		existingGiver?.profileUrl ?? existingGiver?.steamID64 ?? '',
@@ -143,8 +134,8 @@ function GiverModalContent({
 	const [statusMessage, setStatusMessage] = useState<string | null>(null);
 	const [isEditing, setIsEditing] = useState(!existingGiver);
 
+	// Both views need this, to match a gifter saved with only a custom link to a friend
 	useEffect(() => {
-		if (isEditing) return;
 		let disposed = false;
 
 		const loadDetailFriend = async () => {
@@ -163,7 +154,7 @@ function GiverModalContent({
 		return () => {
 			disposed = true;
 		};
-	}, [steamUserID, isEditing]);
+	}, [steamUserID]);
 
 	const handleSave = async () => {
 		if (!displayName.trim()) {
@@ -183,7 +174,7 @@ function GiverModalContent({
 				await giverCache.remove(steamUserID, existingGiver.licenseKey);
 			}
 
-			const { steamID64, profileUrl } = normalizeProfileField(profileField);
+			const { steamID64, profileUrl } = profileOf(profileField);
 			const success = await giverCache.upsert(steamUserID, {
 				licenseKey,
 				libraryTitle: gameTitle,
@@ -238,11 +229,6 @@ function GiverModalContent({
 		}
 	};
 
-	const handleRefreshFriends = () => {
-		window.open('steam://openurl/https://steamcommunity.com/my/friends/?gratitude_sync=1');
-		closeModal();
-	};
-
 	const handleEmailSearch = () => {
 		// Steam sends the gift email in the account's language, so the English subject only helps an
 		// English client; elsewhere the sender and the game's name find it
@@ -259,7 +245,12 @@ function GiverModalContent({
 	const linkedProfileUrl = buildProfileUrl(existingGiver);
 	const linkedFriend = findLinkedFriend(friendsSnapshot, existingGiver);
 
-	const isLinkedFriend = source !== 'manual' && Boolean(profileField);
+	// Steam's picture and name need a SteamID, which a custom link only gives through a friend match
+	const linkedSteamID = existingGiver?.steamID64 ?? steamID64FromProfileUrl(existingGiver?.profileUrl) ?? linkedFriend?.steamID64;
+	// Swap that link for the friend's SteamID, so the editor's combobox shows them selected
+	useEffect(() => {
+		if (linkedFriend && existingGiver?.profileUrl && profileField === existingGiver.profileUrl) setProfileField(linkedFriend.steamID64);
+	}, [linkedFriend]);
 	const handleOpenLinkedProfile = () => {
 		if (!linkedProfileUrl) {
 			return;
@@ -270,6 +261,31 @@ function GiverModalContent({
 			window.open(`steam://openurl/${linkedProfileUrl}`);
 		}, 0);
 	};
+
+	// For when Steam's picture and name can't be shown
+	const savedGifter = (
+		<>
+			{existingGiver?.displayName ? (
+				<div
+					title={t('giver.manualEntry')}
+					style={{
+						width: '32px',
+						height: '32px',
+						borderRadius: '6px',
+						border: '1px solid rgba(255,255,255,0.08)',
+						background: 'rgba(255,255,255,0.04)',
+						display: 'inline-flex',
+						alignItems: 'center',
+						justifyContent: 'center',
+						flex: '0 0 auto',
+					}}
+				>
+					<GiftIndicator title={t('giver.manualEntry')} />
+				</div>
+			) : null}
+			<span>{existingGiver?.displayName ?? t('giver.unknown')}</span>
+		</>
+	);
 
 	const renderDetailView = () => (
 		<div style={{ display: 'grid', gap: '14px', ...modalContentWidthStyle }}>
@@ -294,35 +310,12 @@ function GiverModalContent({
 						title={linkedProfileUrl ? t('giver.openProfile') : undefined}
 						onClick={handleOpenLinkedProfile}
 					>
-						{linkedFriend?.avatarUrl ? (
-							<img
-								src={linkedFriend.avatarUrl}
-								alt=""
-								style={{ width: '32px', height: '32px', borderRadius: '6px', objectFit: 'cover', flex: '0 0 auto' }}
-							/>
-						) : existingGiver?.displayName ? (
-							<div
-								title={t('giver.manualEntry')}
-								style={{
-									width: '32px',
-									height: '32px',
-									borderRadius: '6px',
-									border: '1px solid rgba(255,255,255,0.08)',
-									background: 'rgba(255,255,255,0.04)',
-									color: 'inherit',
-									display: 'inline-flex',
-									alignItems: 'center',
-									justifyContent: 'center',
-									padding: '0',
-									flex: '0 0 auto',
-								}}
-							>
-								<GiftIndicator title={t('giver.manualEntry')} />
-							</div>
-						) : null}
-						<div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-							<span>{existingGiver?.displayName ?? t('giver.unknown')}</span>
-						</div>
+						{parts && linkedSteamID ? (
+							<SteamPartBoundary fallback={savedGifter}>
+								{/* Steam's own, so a friend's status is current */}
+								<parts.Chip steamid={linkedSteamID} size="Small" />
+							</SteamPartBoundary>
+						) : savedGifter}
 					</div>
 				</div>
 				{existingGiver?.notes ? (
@@ -348,18 +341,15 @@ function GiverModalContent({
 			<FormGroup label={t('giver.game')}>
 				<div style={{ fontSize: '14px', color: 'rgba(255,255,255,0.82)' }}>{gameTitle}</div>
 			</FormGroup>
-			<FriendSelector
-				steamUserID={steamUserID}
-				displayName={displayName}
-				onChangeDisplayName={setDisplayName}
-				profileField={profileField}
-				onChangeProfileField={setProfileField}
-				source={source}
-				onChangeSource={setSource}
-				settings={settings}
-				isLinkedFriend={isLinkedFriend}
+			<GifterChooser
+				parts={parts}
+				gifter={{ displayName, profileField, source }}
+				onChange={(gifter) => {
+					setDisplayName(gifter.displayName);
+					setProfileField(gifter.profileField);
+					setSource(gifter.source);
+				}}
 				onEmailSearch={handleEmailSearch}
-				onRefreshFriends={handleRefreshFriends}
 			/>
 			<FormGroup label={t('giver.notes')}>
 				<textarea
@@ -384,13 +374,6 @@ function GiverModalContent({
 					onBlur={(e: React.FocusEvent<HTMLTextAreaElement>) => { e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.12)'; }}
 				/>
 			</FormGroup>
-			{settings.showFriendPickerSteamUrl ? (
-				<TextField
-					label={t('giver.profileField')}
-					value={profileField}
-					onChange={(event) => setProfileField(event.currentTarget.value)}
-				/>
-			) : null}
 			{statusMessage ? (
 				<div style={{ fontSize: '12px', opacity: 0.8 }}>{statusMessage}</div>
 			) : null}
@@ -424,9 +407,12 @@ export function showGiverModal(options: GiverModalOptions): void {
 		log(
 			`Opening giver modal for license ${options.licenseKey} (steamUserID=${options.steamUserID}, existingGiver=${options.existingGiver ? 'yes' : 'no'})`,
 		);
+		// Looked up once per window, not on each render
+		const parts = steamFriendParts();
 		modalResult = showModal(
 			<GiverModalContent
 				{...options}
+				parts={parts}
 				closeModal={() => modalResult?.Close()}
 			/>,
 			parentWindow,

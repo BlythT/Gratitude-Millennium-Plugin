@@ -132,13 +132,6 @@ const SettingsContent = () => {
 				</Field>
 			)}
 			<ToggleField
-				label={t('settings.showLinks')}
-				description={t('settings.showLinksDescription')}
-				checked={settings.showFriendPickerSteamUrl}
-				onChange={(checked) => void setSetting('showFriendPickerSteamUrl', checked)}
-				bottomSeparator="standard"
-			/>
-			<ToggleField
 				label={t('settings.playSound')}
 				description={t('settings.playSoundDescription')}
 				checked={settings.playSound}

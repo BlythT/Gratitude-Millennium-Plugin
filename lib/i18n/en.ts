@@ -34,12 +34,9 @@ export const en = {
 
 	// Friend suggestions in the giver dialog
 	'friends.displayName': 'Display Name',
-	'friends.linked': 'Linked to Steam Profile',
 	'friends.searchGmail': 'Search Gmail for gift email',
-	'friends.loading': 'Loading friends...',
-	'friends.noList': 'No friends list found.',
-	'friends.noMatch': 'No matching friends found.',
-	'friends.fetch': 'Fetch Friends',
+	'chooser.notOnList': 'Not on your friends list?',
+	'chooser.backToFriends': 'Choose from your friends list',
 
 	// The consent prompt
 	'consent.title': 'Gratitude: Local Storage Permission',
@@ -51,8 +48,6 @@ export const en = {
 	'settings.deniedLabel': 'Plugin Disabled: Data Access Denied',
 	'settings.deniedDescription': 'Gratitude cannot function without permission to read your Steam license history. Please grant permission to re-enable the plugin.',
 	'settings.grant': 'Grant Permission',
-	'settings.showLinks': 'Show Steam links',
-	'settings.showLinksDescription': 'Show and edit profile links and IDs.',
 	'settings.playSound': 'Party sounds',
 	'settings.playSoundDescription': 'Play a popper and party horn with the confetti.',
 	'settings.historyLabel': 'Gift History',

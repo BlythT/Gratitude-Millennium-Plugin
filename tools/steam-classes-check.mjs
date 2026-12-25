@@ -1,6 +1,8 @@
 // Checks that Steam's UI files still contain the class names Gratitude relies on
 // (lib/steam-classes.ts). Steam generates those names and a client update can rename them, which
-// stops the badge showing with no error. This reads Steam's files, so it needs no running Steam.
+// stops the badge showing with no error. It also checks the files still have the text the gifter
+// window's friend chooser parts are recognised by (lib/steam-friend-parts.ts); without them the
+// window falls back to plain name fields. This reads Steam's files, so it needs no running Steam.
 //
 //   npm run test:steam-classes                       the Steam installed on this computer
 //   npm run test:steam-classes -- --channel stable   the current stable client, downloaded from Valve
@@ -8,8 +10,9 @@
 //   npm run test:steam-classes -- --channel all      both; --channel stable,beta is the same
 //   npm run test:steam-classes -- --steamui <dir>    a steamui folder somewhere else
 //
-// It passes when every name of one set is present, and exits 1 when any client it checked has no
-// complete set. It also says when a client matches an older set than the newest, which is expected
+// A client passes when every class name of one set is present and none of the friend chooser's
+// text is missing, and it exits 1 when any client it checked fails either. The chooser check only
+// looks for each pattern somewhere in the files, so it can miss a change. It also says when a client matches an older set than the newest, which is expected
 // while a rename is only in the beta. A download is about 45 MB and is checked against the
 // manifest's SHA-256. Channels whose clients ship the same UI files share one download and check.
 
@@ -20,6 +23,7 @@ import path from 'node:path';
 import process from 'node:process';
 import zlib from 'node:zlib';
 import { STEAM_CLASS_SETS, checkClassSets, findSteamUiPackage, groupChannelsByPackage } from '../lib/steam-classes.ts';
+import { missingFriendParts } from '../lib/steam-friend-parts.ts';
 
 const UPDATE_HOST = 'https://client-update.steamstatic.com';
 const MANIFESTS = { stable: 'steam_client_win64', beta: 'steam_client_publicbeta_win64' };
@@ -140,21 +144,33 @@ async function checkSource(source) {
 	if (!result.matched) console.log("  FAILED: none of the sets is complete, so the Gifted badge won't show on this client.");
 	else if (result.matched !== STEAM_CLASS_SETS[0].since) console.log(`  Passed with the older names (${result.matched}). This client hasn't had the newest rename.`);
 	else console.log('  Passed.');
-	return result.matched !== null;
+	const missingParts = missingFriendParts(ui.text);
+	if (missingParts.length) {
+		console.log(`  FAILED: missing from the friend chooser: ${missingParts.length}. The gifter window may show only its plain name fields on this client.`);
+		for (const part of missingParts) console.log(`    ${part}`);
+	} else console.log("  Friend chooser's parts: all present");
+	return { classes: result.matched !== null, friendParts: missingParts.length === 0 };
 }
 
 async function run() {
 	const sources = await findSources(parseArgs(process.argv.slice(2)));
-	let failed = 0;
+	let classesFailed = false;
+	let friendPartsFailed = false;
 	for (const source of sources) {
-		if (!(await checkSource(source))) failed++;
+		const passed = await checkSource(source);
+		classesFailed ||= !passed.classes;
+		friendPartsFailed ||= !passed.friendParts;
 		console.log('');
 	}
-	if (failed) {
+	if (classesFailed) {
 		console.error('FAILED: Steam has renamed the classes Gratitude looks for.');
 		console.error('Add a set with the new names to lib/steam-classes.ts (see the note at the top of that file).');
-		process.exit(1);
 	}
+	if (friendPartsFailed) {
+		console.error("FAILED: Steam has changed the parts Gratitude builds its friend chooser from.");
+		console.error('Update how they are recognised in lib/steam-friend-parts.ts (see the note at the top of that file).');
+	}
+	if (classesFailed || friendPartsFailed) process.exit(1);
 	console.log('Passed.');
 }
 

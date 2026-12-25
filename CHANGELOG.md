@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### Changed
+
+- The gifter window now picks friends using Steam's own controls. You get a searchable list that looks like Steam's chat friend picker, with each friend's picture, nickname mark and current online or in-game status, and the people you chatted with most recently at the top.
+- For someone who isn't on your friends list, such as a person who sent a gift card or has since unfriended you, choose "Not on your friends list?" under the field, or the last row of the list, which shows the name you've typed in the search box if there is one. Then enter a name and, if you have it, their Steam profile link or SteamID.
+- A friend picked from the list is saved with their SteamID, including friends with a custom profile link, and without a second name in brackets.
+- The gift details show a friend's picture and name the way Steam does.
+- If a Steam update changes the controls Gratitude borrows, the gifter window shows plain name and profile fields instead.
+
+### Removed
+
+- The "Show Steam links" setting. The profile field is now always there when you enter a gifter by hand.
+- The "Fetch Friends" button in the gifter window, as the list comes straight from Steam.
+
 ## v1.5.1 - 2026-12-27
 
 ### Changed

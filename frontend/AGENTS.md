@@ -10,6 +10,7 @@ Key areas:
 - `components/`: React modal and settings UI
 - `display/`: injected gifted badge DOM builders
 - `injection/`: DOM observation, page detection, cache coordination
+- `steam/`: Steam's internal components, found in the running client
 - `types.ts`: shared selectors, icons, and UI-facing types
 
 ## Responsibilities

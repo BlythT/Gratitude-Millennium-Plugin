@@ -10,7 +10,7 @@ The Steam Library does not natively indicate if a game was gifted to you or who 
 1. **Scraping** the user's Steam Account license list to identify gifted games.
 2. **Persisting** this metadata locally, categorized by Steam Account ID to support multiple users.
 3. **Observing** the Steam UI DOM (in both Standard Desktop and Big Picture Mode) to inject a custom "Gifted" badge and details tooltip.
-4. **Enabling annotations** where users can record who gifted a game (with friends-list autocomplete) and leave personal notes.
+4. **Enabling annotations** where users can record who gifted a game (chosen from their friends list or typed in) and leave personal notes.
 
 ---
 
@@ -44,7 +44,9 @@ graph TD
         UI -->|Patch HTML| DOM
         UI -->|Easter Egg| Confetti[canvas-confetti]
         UI -->|Open Modal| G_Mod[frontend/components/GiverModal.tsx]
-        G_Mod -->|Autocomplete| FriendCache[frontend/injection/friendscache.ts]
+        G_Mod --> Chooser[frontend/components/GifterChooser.tsx]
+        Chooser -->|Steam's components and friends list| Parts[frontend/steam/friendParts.ts]
+        G_Mod -->|Match custom profile links| FriendCache[frontend/injection/friendscache.ts]
         G_Mod -->|Read/Write Giver| GiverCache[frontend/injection/givercache.ts]
     end
 ```
@@ -86,7 +88,7 @@ Gifts received until about 2019 went through the Steam inventory, and the Commun
 ### 3.3 Friends Scraping & Giver Association
 1. **Friends Sync**: The frontend reads friends from the Steam client (`g_FriendsUIApp.FriendStore.all_friends`, mapped in [client-friends.ts](lib/client-friends.ts)) first. As a fallback, and for custom profile links the client doesn't load, when webkit runs on `https://steamcommunity.com`, it fetches the user's friend list page (`https://steamcommunity.com/my/friends/`) to scrape SteamID64s, display names, custom aliases, and avatar URLs. This is saved to `gratitude_friends.json`.
 2. **Giver Dialog**: Clicking the text of the injected Gifted badge opens [GiverModal.tsx](frontend/components/GiverModal.tsx).
-3. **Smart Autocomplete**: The friend input box autocompletes against the cached friends list.
+3. **Friend Chooser**: [GifterChooser.tsx](frontend/components/GifterChooser.tsx) is built from the Steam client's own combobox, friend row and player picture-and-name, and lists Steam's live friends list, ordered as chat's friend picker orders it. The components are internal to Steam, so they're recognised by text in their code ([steam-friend-parts.ts](lib/steam-friend-parts.ts), [friendParts.ts](frontend/steam/friendParts.ts)). The friend row has no distinctive text, so it's read from the friend picker's module by the minified name the picker's code uses for it. Non-friends are typed into plain name and profile fields, which are also the fallback when a part can't be found or throws.
 4. **Annotation Persistence**: Saving details maps the game's license key to the gifter details in `gratitude_givers.json`.
 
 ---
@@ -103,7 +105,7 @@ Because library display names frequently vary from raw license names on Steam re
 6. **Alias Map Lookups**: Maps hardcoded equivalents (e.g., matching `"Counter-Strike 2"` to `"Counter-Strike: Global Offensive"`).
 
 ### 4.1b Translations
-Every phrase Gratitude shows lives in [lib/i18n/en.ts](lib/i18n/en.ts), with a translation for each of Steam's 30 client languages in [lib/i18n/locales](lib/i18n/locales). The frontend's `t()` ([frontend/i18n.ts](frontend/i18n.ts)) picks the language from Steam's `LocalizationManager.GetPreferredLocales()` (not `navigator.language`, which can be stale) and falls back to English for anything missing. Gift dates are stored in English ("Dec 22, 2012") and formatted with `Intl` at display time. Add a phrase to `en.ts` and every locale; the unit tests fail on missing phrases or changed placeholders. Write counts as "Label: {count}" so no language needs plural forms.
+Every phrase Gratitude shows lives in [lib/i18n/en.ts](lib/i18n/en.ts), with a translation for each of Steam's 30 client languages in [lib/i18n/locales](lib/i18n/locales). The frontend's `t()` ([frontend/i18n.ts](frontend/i18n.ts)) picks the language from Steam's `LocalizationManager.GetPreferredLocales()` (not `navigator.language`, which can be stale) and falls back to English for anything missing. Gift dates are stored in English ("Dec 22, 2012") and formatted with `Intl` at display time. Where Steam already has the phrase, `steamPhrase()` in [frontend/i18n.ts](frontend/i18n.ts) uses Steam's own by its token, so it needs no entry in `en.ts`. Add a phrase to `en.ts` and every locale; the unit tests fail on missing phrases or changed placeholders. Write counts as "Label: {count}" so no language needs plural forms.
 
 ### 4.2 Multi-Account Database Isolation
 Since Steam installations can be shared by multiple users, all state data is partitioned by the active user's **Steam Account ID** (resolved via [steamid.ts](lib/steamid.ts)):
@@ -146,7 +148,10 @@ Injected components must appear in the same frame as the Steam markup they attac
 - [frontend/index.tsx](frontend/index.tsx): Plugin UI entry point. Registers window popup listeners and setups settings panel hooks.
 - [frontend/injection/observer.ts](frontend/injection/observer.ts): Monitors client UI mutations and triggers fuzzy matching and badge injection.
 - [frontend/display/components.ts](frontend/display/components.ts): Builds HTML elements for the gift badge, missing cache warn banners, and sets up click event animations.
-- [frontend/components/GiverModal.tsx](frontend/components/GiverModal.tsx): Popup window for inputting gifter details, notes, and profile links with autocomplete support.
+- [frontend/components/GiverModal.tsx](frontend/components/GiverModal.tsx): Popup window for inputting gifter details, notes, and profile links.
+- [frontend/components/GifterChooser.tsx](frontend/components/GifterChooser.tsx): The dialog's friend chooser and plain name fields.
+- [frontend/steam/friendParts.ts](frontend/steam/friendParts.ts): Finds Steam's chooser components and reads its friends list.
+- [lib/steam-friend-parts.ts](lib/steam-friend-parts.ts): The patterns Steam's components are recognised by, friend ordering and profile link parsing.
 - [frontend/components/ConsentModal.tsx](frontend/components/ConsentModal.tsx): Overlay asking users for authorization to read/write license history.
 - [webkit/index.tsx](webkit/index.tsx): Embedded web scraper. Queries Steam store licenses and community friends lists.
 - [lib/license-matching.js](lib/license-matching.js): Pure JS normalization and string comparison logic for identifying gifted games.
@@ -160,6 +165,7 @@ Injected components must appear in the same frame as the Steam markup they attac
 - **Dev Build**: `npm run dev` compiles code for developers with live-reloads.
 - **Prod Build**: `npm run build` runs compilation with minification into `.millennium/Dist/`.
 - **Match Testing**: `npm run match:licenses -- --cache backend/gratitude_cache.json --dom path/to/snapshots` tests the matching algorithm against mock HTML pages.
+- **Steam Files Check**: `npm run test:steam-classes` checks Steam's UI files still have the class names in [steam-classes.ts](lib/steam-classes.ts) and the text the friend chooser's parts are recognised by. It needs no running Steam, and [a daily workflow](.github/workflows/steam-classes.yml) runs it on the stable and beta clients.
 - **Badge Sweep**: `npm run test:badges -- --cache "<Steam>/millennium/data/gratitude/gratitude_cache.json"` opens every gifted game in the running Steam client and checks the badge's text, date, placement and icon alignment, plus a sample of non-gifted and Family Sharing games that must show no badge. It also times each badge against Steam's stats row and fails any badge that appears in a later frame (pop-in); `--max-popin-frames <n>` relaxes that. Frames are only counted while the Steam window is being drawn. It needs Node 22+ and checks the desktop Library; add `--big-picture` to check Big Picture mode instead (it opens Big Picture full screen and closes it after). It exits 1 if any game fails or its page doesn't open. Needs Steam launched with an empty `.cef-enable-remote-debugging` file in the Steam folder (Steam deletes it on each start), which serves DevTools at `127.0.0.1:8080`. See [tools/badge-sweep.mjs](tools/badge-sweep.mjs) for options.
 - **Language Sweep**: `npm run test:badges:languages -- --cache "<path>"` restarts Steam in Italian, German, Japanese and Russian (`--languages` to change) and runs the badge sweep on the desktop Library and in Big Picture in each. Steam saves the language it's launched with, so the runner reads Steam's language first and restarts Steam in it at the end. Needs Steam running with DevTools to start, and closes any running game. See [tools/language-sweep.mjs](tools/language-sweep.mjs).
 - **Translation Review**: `npm run i18n:review -- --out <file.html>` builds a page with every phrase in every language side by side, the badge as it would read, and automatic flags (missing, left in English, badge label too long, much longer than the English). Use it to review translations outside Steam. The badge sweep expects the badge's label and date in Steam's current language, so `npm run test:badges:languages` checks the translations live.

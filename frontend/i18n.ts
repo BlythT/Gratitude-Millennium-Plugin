@@ -23,3 +23,14 @@ export function t(key: MessageKey, vars?: Record<string, string | number>): stri
 export function giftDate(date: string): string {
 	return formatGiftDate(date, uiLanguage());
 }
+
+/** Steam's own phrase for a token ('#SearchFriends'), already translated, or '' if Steam has none. */
+export function steamPhrase(token: string): string {
+	try {
+		const phrase = (window as unknown as { LocalizationManager?: { LocalizeString?: (token: string) => string | undefined } })
+			.LocalizationManager?.LocalizeString?.(token);
+		return typeof phrase === 'string' ? phrase : '';
+	} catch {
+		return '';
+	}
+}

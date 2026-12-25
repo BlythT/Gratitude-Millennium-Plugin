@@ -3,12 +3,10 @@ import { useEffect, useState } from 'react';
 import { logError } from '../lib/logger';
 
 export type GratitudeSettings = {
-	showFriendPickerSteamUrl: boolean;
 	playSound: boolean;
 };
 
 export const DEFAULT_SETTINGS: GratitudeSettings = {
-	showFriendPickerSteamUrl: false,
 	playSound: true,
 };
 
@@ -30,10 +28,6 @@ function normalizeSettings(payload: unknown): GratitudeSettings {
 	const parsed = (payload && typeof payload === 'object') ? payload as Partial<GratitudeSettings> : {};
 
 	return {
-		showFriendPickerSteamUrl: normalizeBooleanSetting(
-			parsed.showFriendPickerSteamUrl,
-			DEFAULT_SETTINGS.showFriendPickerSteamUrl,
-		),
 		playSound: normalizeBooleanSetting(parsed.playSound, DEFAULT_SETTINGS.playSound),
 	};
 }

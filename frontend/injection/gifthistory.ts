@@ -4,7 +4,6 @@ import { gifterAssignments, normalizeProfileUrl, steamID64FromAccountId, steamID
 import { loadClientLicenses } from './clientlicenses';
 import { giverCache } from './givercache';
 import { friendsCache } from './friendscache';
-import { getFriendDisplayLabel } from '../components/FriendSelector';
 
 // Fills in gifters from the gifts the Community inventory history recorded (saved by the webkit
 // import, see webkit/index.tsx), paired with the user's gift licenses. Only games without a gifter
@@ -85,7 +84,7 @@ export function applyGiftHistory(steamUserID: string): Promise<number> {
 					const id = steamID64FromAccountId(gift.senderAccountId) ?? steamID64FromProfileUrl(gift.senderProfileUrl);
 					const friend = (id && friendById.get(id)) || friendByProfile.get(normalizeProfileUrl(gift.senderProfileUrl));
 					return friend
-						? { steamID64: friend.steamID64, displayName: getFriendDisplayLabel(friend) }
+						? { steamID64: friend.steamID64, displayName: friend.displayName }
 						: { steamID64: id, displayName: gift.senderName };
 				},
 			);
