@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isReceivedGiftFrom, parseHistoryDate, licenseForGift, gifterAssignments, steamID64FromAccountId, steamID64FromProfileUrl, normalizeProfileUrl, customLinkOwners, type HistoryGift } from './gift-history';
+import { isReceivedGiftFrom, parseHistoryDate, licenseForGift, gifterAssignments, steamID64FromAccountId, steamID64FromProfileUrl, normalizeProfileUrl, customLinkOwners, customLinkName, type HistoryGift } from './gift-history';
 import type { ClientLicense } from './client-licenses';
 
 const at = (y: number, mo: number, d: number, h: number, mi: number, s = 0) => new Date(y, mo, d, h, mi, s).getTime() / 1000;
@@ -17,6 +17,20 @@ const licenses: ClientLicense[] = [
 ];
 const gift = (date: string, items: string[], extra: Partial<HistoryGift> = {}): HistoryGift => ({
 	date, items, senderName: 'Sam Example', senderProfileUrl: 'https://steamcommunity.com/id/sam-example', senderAccountId: 12345678, ...extra,
+});
+
+describe('customLinkName', () => {
+	it('reads the name from a custom profile link', () => {
+		expect(customLinkName('https://steamcommunity.com/id/Sam-Example_1/')).toBe('Sam-Example_1');
+		expect(customLinkName('steamcommunity.com/id/sam?xml=1')).toBe('sam');
+	});
+
+	it('gives null for anything else', () => {
+		expect(customLinkName('https://steamcommunity.com/profiles/76561198000000001')).toBeNull();
+		expect(customLinkName('https://steamcommunity.com/id/sam%2F..%2Fx')).toBeNull();
+		expect(customLinkName('Sam Example')).toBeNull();
+		expect(customLinkName(undefined)).toBeNull();
+	});
 });
 
 describe('customLinkOwners', () => {

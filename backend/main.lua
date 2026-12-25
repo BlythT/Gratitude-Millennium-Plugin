@@ -9,6 +9,10 @@ local JsonStore = require("lib.JsonStore")
 local json_guard = require("lib.json_guard")
 local cache_merger = require("lib.cache_merger")
 local browser_hooks = require("lib.browser_hooks")
+local profile_lookup = require("lib.profile_lookup")
+
+-- A Millennium without the http module should still load the backend
+local has_http, http = pcall(require, "http")
 
 local data_dir = require("lib.data_dir")
 
@@ -643,6 +647,13 @@ function SetUiSettings(payloadJson)
 
     logger:info("Saved UI settings for Steam ID " .. steamUserID)
     return true
+end
+
+-- Returns the SteamID64 for a custom profile link's name, "none" when there is no such profile, or ""
+-- when it couldn't find out. See lib/profile_lookup.lua.
+function ResolveCustomProfile(name)
+    assert(type(name) == "string", "name must be a string")
+    return profile_lookup.lookup(has_http and http or nil, name) or ""
 end
 
 -- Earlier versions saved the friends list to this file. Nothing reads it, so it's deleted rather

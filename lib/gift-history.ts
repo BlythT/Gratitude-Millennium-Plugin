@@ -58,6 +58,13 @@ export function normalizeProfileUrl(url: string | undefined): string {
 	return (url ?? '').trim().replace(/\/+$/, '').toLowerCase();
 }
 
+// The name in a custom profile link, or null for anything else. The name is sent to the backend to
+// go into a URL, so only letters, digits, hyphens and underscores are accepted.
+export function customLinkName(url: string | undefined): string | null {
+	const name = url?.match(/steamcommunity\.com\/id\/([^/?#]+)/i)?.[1];
+	return name && /^[\w-]{1,64}$/.test(name) ? name : null;
+}
+
 // What is read from an account in Steam's player link details. profile_url is only the custom name,
 // not a whole URL
 export interface LinkedAccount {

@@ -1,5 +1,6 @@
 import { IconsModule, definePlugin, Field, DialogButton, ToggleField, callable } from '@steambrew/client';
 import { applyGiftHistory } from './injection/gifthistory';
+import { saveGifterSteamIDs } from './injection/gifterids';
 import { isGifterSearchRunning, startBackgroundGifterSearch } from './injection/historysearch';
 import { openInMainWindow } from './utils/openInSteam';
 import { t, uiLanguage } from './i18n';
@@ -250,7 +251,7 @@ async function onPopupCreation(popup: SteamPopup) {
 		const accountID = getCurrentAccountID();
 		if (accountID) {
 			void gameLicenseCache.getData(accountID).catch(() => {});
-			void loadClientLicenses(accountID).then(() => applyGiftHistory(accountID));
+			void loadClientLicenses(accountID).then(() => applyGiftHistory(accountID)).then(() => saveGifterSteamIDs(accountID));
 			startBackgroundGifterSearch(accountID);
 			void giverCache.getAll(accountID).catch(() => {});
 		}

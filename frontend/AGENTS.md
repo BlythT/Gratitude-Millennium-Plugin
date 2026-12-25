@@ -40,6 +40,7 @@ Key areas:
 
 - Frontend reads persisted data through Millennium callables and local cache helpers.
 - If a backend call takes multiple params, be careful: Lua may receive them in a reordered sequence.
+- Get the SteamID for a custom profile link from `steamIDForCustomLink` in `steam/profileLinks.ts`, and save it in place of the link.
 - After mutating giver data, make sure any frontend cache is invalidated or refreshed.
 
 ## Working Safely

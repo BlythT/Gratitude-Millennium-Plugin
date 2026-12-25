@@ -9,7 +9,7 @@ import { GifterChooser, SteamPartBoundary } from './GifterChooser';
 import { steamFriendParts, type FriendParts } from '../steam/friendParts';
 import { parseProfileEntry } from '../../lib/steam-friend-parts';
 import { normalizeProfileUrl, steamID64FromProfileUrl } from '../../lib/gift-history';
-import { friendCustomLinks } from '../steam/profileLinks';
+import { friendCustomLinks, steamIDForCustomLink } from '../steam/profileLinks';
 
 type GiverModalOptions = {
 	parentWindow: EventTarget;
@@ -144,7 +144,10 @@ function GiverModalContent({
 				await giverCache.remove(steamUserID, existingGiver.licenseKey);
 			}
 
-			const { steamID64, profileUrl } = profileOf(profileField);
+			// Save the SteamID where it can be found, as a custom link can change. Otherwise keep the link.
+			const entered = profileOf(profileField);
+			const lookedUp = entered.steamID64 ? undefined : await steamIDForCustomLink(entered.profileUrl);
+			const { steamID64, profileUrl } = lookedUp ? { steamID64: lookedUp, profileUrl: undefined } : entered;
 			const success = await giverCache.upsert(steamUserID, {
 				licenseKey,
 				libraryTitle: gameTitle,

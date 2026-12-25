@@ -8,6 +8,8 @@ Primary file:
 
 - `main.lua`
 
+Modules are in `lib/`, with tests in `tools/test_*.lua` (`npm run test:lua`).
+
 Runtime data files, kept in `<Steam>/millennium/data/gratitude/`, or on macOS in Millennium's own `data/gratitude/` (see `lib/data_dir.lua`; up to v1.4.3 they were in this directory, which is still used for a file that can't be copied, and for all of them when the data folder can't be written to):
 
 - `gratitude_cache.json`
@@ -24,6 +26,7 @@ These JSON files are runtime state, not source files. Avoid editing or deleting 
 - Persist per-account consent state
 - Persist per-account giver records
 - Expose callable methods used by `frontend/` and `webkit/`
+- Look up the SteamID behind a custom profile link for the frontend (`ResolveCustomProfile`, `lib/profile_lookup.lua`)
 
 ## Important Backend Rules
 

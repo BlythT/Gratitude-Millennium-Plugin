@@ -5,6 +5,7 @@ import { loadClientLicenses } from './clientlicenses';
 import { giverCache } from './givercache';
 import { steamFriends } from '../steam/friendParts';
 import { friendCustomLinks } from '../steam/profileLinks';
+import { saveGifterSteamIDs } from './gifterids';
 
 // Fills in gifters from the gifts the Community inventory history recorded (saved by the webkit
 // import, see webkit/index.tsx), paired with the user's gift licenses. Only games without a gifter
@@ -110,6 +111,7 @@ export function applyGiftHistory(steamUserID: string): Promise<number> {
 			if (filledNow.length) await markGiftHistoryFilled({ appIdsJson: JSON.stringify(filledNow), steamUserID }).catch(() => false);
 			applied.set(steamUserID, history.updatedAt ?? 0);
 			log(`Gift history: ${gifts.length} gifts, ${added} gifters filled in.`);
+			if (added) await saveGifterSteamIDs(steamUserID);
 			return added;
 		} catch (error) {
 			logError('Applying the gift history failed:', error);
