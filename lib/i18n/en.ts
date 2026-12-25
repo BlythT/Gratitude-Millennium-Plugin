@@ -23,7 +23,7 @@ export const en = {
 	'giver.unknown': 'Unknown',
 	'giver.openProfile': 'Open Steam profile',
 	'giver.manualEntry': 'Manual giver entry',
-	'giver.profileField': 'Steam Profile URL / ID',
+	'giver.profileField': 'Steam Profile URL / ID (optional)',
 	'giver.edit': 'Edit',
 	'giver.save': 'Save',
 	'giver.cancel': 'Cancel',
