@@ -52,9 +52,6 @@ package.preload["json"] = function()
         end,
     }
 end
-package.preload["utils"] = function()
-    return { get_backend_path = function() return temp_base end }
-end
 package.preload["fs"] = function()
     return {
         join = function(a, b) return a .. "-" .. b end,
@@ -91,7 +88,7 @@ local function run_tests()
     local path = temp_base .. "-store.json"
 
     -- No file: the default comes back
-    local store = JsonStore.new("store.json", "Test store")
+    local store = JsonStore.new(temp_base, "store.json", "Test store")
     assert_equal(nil, store:load(nil) and nil, "loading a missing file doesn't fail")
     assert_equal("default", store:load("default"), "a missing file gives the default")
 
@@ -109,7 +106,7 @@ local function run_tests()
     assert_equal('{"a":2}', read(path), "the file has the changed text")
 
     -- A fresh store reads the file, and then also skips an unchanged save
-    local second = JsonStore.new("store.json", "Test store")
+    local second = JsonStore.new(temp_base, "store.json", "Test store")
     assert_equal('{"a":2}', second:load(nil).raw, "the saved file loads")
     assert_equal(true, second:save({ raw = '{"a":2}' }), "saving what was loaded succeeds")
     assert_equal(2, renames, "saving what was loaded writes nothing")
@@ -124,7 +121,7 @@ local function run_tests()
     -- A file cut short is never decoded: the default comes back and a copy is kept
     write(path, '{"byAppId":{"620":{"date":"Dec 22, 20')
     decode_calls = 0
-    local third = JsonStore.new("store.json", "Test store")
+    local third = JsonStore.new(temp_base, "store.json", "Test store")
     assert_equal("default", third:load("default"), "a cut-off file gives the default")
     assert_equal(0, decode_calls, "a cut-off file never reaches json.decode")
     assert_equal('{"byAppId":{"620":{"date":"Dec 22, 20', read(path .. ".damaged"), "a copy of the damaged file is kept")
@@ -137,7 +134,7 @@ local function run_tests()
     -- An empty file gives the default without decoding
     write(path, "")
     decode_calls = 0
-    assert_equal("default", JsonStore.new("store.json", "Test store"):load("default"), "an empty file gives the default")
+    assert_equal("default", JsonStore.new(temp_base, "store.json", "Test store"):load("default"), "an empty file gives the default")
     assert_equal(0, decode_calls, "an empty file never reaches json.decode")
 
     os.remove(path)

@@ -13,7 +13,7 @@
 // running with DevTools, so the runner can read your language. It creates the
 // `.cef-enable-remote-debugging` file itself before each launch.
 //
-// Usage: npm run test:badges:languages -- --cache "<Steam>/millennium/plugins/gratitude/backend/gratitude_cache.json"
+// Usage: npm run test:badges:languages -- --cache "<Steam>/millennium/data/gratitude/gratitude_cache.json"
 //   --languages <list>  Comma-separated Steam language names (default italian,german,japanese,russian)
 //   --steam <path>      steam.exe (default: read from the registry on Windows)
 //   --desktop-only      Skip the Big Picture sweeps

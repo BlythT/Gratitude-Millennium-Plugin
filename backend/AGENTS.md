@@ -8,12 +8,14 @@ Primary file:
 
 - `main.lua`
 
-Runtime data files stored here:
+Runtime data files, kept in `<Steam>/millennium/data/gratitude/` (see `lib/data_dir.lua`; up to v1.4.3 they were in this directory):
 
 - `gratitude_cache.json`
 - `gratitude_consent.json`
 - `gratitude_friends.json`
 - `gratitude_givers.json`
+- `gratitude_gift_history.json`
+- `gratitude_settings.json`
 
 These JSON files are runtime state, not source files. Avoid editing or deleting them unless the task explicitly requires it.
 
