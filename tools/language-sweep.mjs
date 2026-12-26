@@ -131,7 +131,7 @@ async function startSteam(steamExe, language) {
 function runSweep(args) {
 	return new Promise((resolve) => {
 		const sweep = path.join(path.dirname(new URL(import.meta.url).pathname.replace(/^\/(\w:)/, '$1')), 'badge-sweep.mjs');
-		const child = spawn(process.execPath, ['--import', 'tsx', sweep, ...args], { stdio: ['ignore', 'pipe', 'inherit'] });
+		const child = spawn(process.execPath, [sweep, ...args], { stdio: ['ignore', 'pipe', 'inherit'] });
 		let output = '';
 		child.stdout.on('data', (chunk) => { output += chunk; process.stdout.write(chunk); });
 		child.on('close', (code) => resolve({ code, summary: output.trim().split('\n').find((l) => / passed, \d+ failed/.test(l)) ?? '' }));
