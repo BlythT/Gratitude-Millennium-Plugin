@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### Fixed
+
+- The Gifted icon is the same shade as Steam's own icons beside it again. Since Steam's December update it was brighter than them.
+
 ## v1.4.3 - 2026-12-19
 
 ### Fixed

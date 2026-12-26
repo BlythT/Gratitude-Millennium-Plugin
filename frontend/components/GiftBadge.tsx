@@ -99,6 +99,18 @@ interface BadgeProps {
 // Focusable declares children as required, which this project's JSX typing doesn't count as passed
 const FocusBox = Focusable as unknown as React.FC<Omit<FocusableProps, 'children'> & { children?: React.ReactNode }>;
 
+// Steam colours its stat icons with rules tied to its own stats (Play Time, Achievements), which
+// the badge doesn't match, so its icon takes the colour of one of Steam's in the same row
+const steamIconColor = (iconBox: HTMLElement): string => {
+  const badge = iconBox.closest('#injection-gifted-badge');
+  const view = iconBox.ownerDocument.defaultView;
+  if (!badge?.parentElement || !view) return '';
+  for (const svg of badge.parentElement.querySelectorAll('svg')) {
+    if (!badge.contains(svg)) return view.getComputedStyle(svg).color;
+  }
+  return '';
+};
+
 // The tooltip sits on the label and date, which open the gift details; the icon fires confetti,
 // so it has none
 const Badge = ({ icon, tooltipText, valueText, onIconClick, onTextClick }: BadgeProps) => {
@@ -111,6 +123,11 @@ const Badge = ({ icon, tooltipText, valueText, onIconClick, onTextClick }: Badge
     lastActivated.current = Date.now();
     onTextClick();
   };
+  // A layout effect, so the colour is set before the badge is first painted
+  const iconBox = React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => {
+    if (iconBox.current) iconBox.current.style.color = steamIconColor(iconBox.current);
+  });
   return (
       <FocusBox
         className={`${UI_CLASSES.displayContainer} Panel`}
@@ -128,6 +145,7 @@ const Badge = ({ icon, tooltipText, valueText, onIconClick, onTextClick }: Badge
       >
         <div 
           className={UI_CLASSES.iconContainer} 
+          ref={iconBox}
           onClick={onIconClick}
           aria-hidden="true"
           style={{ cursor: 'pointer', margin: STAT_ICON_BOX_MARGIN }}
