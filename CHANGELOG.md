@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+## v1.5.0 - 2026-12-27
+
 ### Changed
 
 - Moved stored data from the plugin's own folder to `millennium/data/gratitude` in the Steam folder (on macOS, in Millennium's folder), so uninstalling the plugin no longer deletes it.
