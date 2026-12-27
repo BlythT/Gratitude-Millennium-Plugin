@@ -47,6 +47,11 @@ function JsonStore:save(data)
         return false
     end
 
+    if self.unreadable then
+        logger:error("Not saving the " .. self.description .. " file: it couldn't be read, so it is left as it is")
+        return false
+    end
+
     local success, encoded = pcall(json.encode, data)
     if not success then
         logger:error("Failed to encode " .. self.description .. " data: " .. tostring(encoded))
@@ -104,6 +109,8 @@ function JsonStore:load(defaultState)
 
     local content, err = read_file(self.path)
     if not content then
+        -- It may only be locked by another program, so save() must not replace it with what we have
+        self.unreadable = true
         logger:error("Failed to open " .. self.description .. " file for reading: " .. tostring(err))
         return defaultState or {}
     end

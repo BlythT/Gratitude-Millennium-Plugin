@@ -34,6 +34,7 @@ end
 local decode_calls = 0
 local fail_rename = false
 local renames = 0
+local unreadable_path = nil
 
 package.preload["logger"] = function()
     return { info = log_as("info"), warn = log_as("warn"), error = log_as("error") }
@@ -55,7 +56,7 @@ end
 package.preload["fs"] = function()
     return {
         join = function(a, b) return a .. "-" .. b end,
-        exists = function(path) return read(path) ~= nil end,
+        exists = function(path) return path == unreadable_path or read(path) ~= nil end,
         remove = function(path) return os.remove(path) end,
         copy = function(from, to)
             write(to, read(from))
@@ -139,6 +140,15 @@ local function run_tests()
 
     os.remove(path)
     os.remove(path .. ".damaged")
+    -- A file that exists but can't be opened is left alone
+    unreadable_path = temp_base .. "-locked.json"
+    local locked = JsonStore.new(temp_base, "locked.json", "Locked store")
+    local loaded = locked:load(nil)
+    assert_equal(nil, next(loaded), "a file that can't be read loads as nothing")
+    assert_equal(false, locked:save({ raw = '{"a":5}' }), "and is not saved over")
+    assert_equal(nil, read(unreadable_path), "so nothing is written in its place")
+    unreadable_path = nil
+
     print("All tests passed successfully!")
 end
 

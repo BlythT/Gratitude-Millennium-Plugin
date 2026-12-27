@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
-- Your gifted games, gifters and notes are now kept in `millennium/data/gratitude` in your Steam folder, so they are no longer deleted when the plugin is uninstalled or reinstalled. The first time this version starts it copies them from the plugin's own folder, and leaves the old files where they were.
+- Moved stored data from the plugin's own folder to `millennium/data/gratitude` in the Steam folder (on macOS, in Millennium's folder), so uninstalling the plugin no longer deletes it.
 
 ### Fixed
 

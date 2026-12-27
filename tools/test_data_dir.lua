@@ -39,6 +39,13 @@ local logger = {
 }
 
 local millennium = { steam_path = function() return "/steam" end }
+
+-- Stands in for io.open and os.remove in ensure's write test
+local read_only = false
+local files = {
+    open = function() if read_only then return nil, "access denied" end return { close = function() end } end,
+    remove = function() return true end,
+}
 local function run_tests()
     print("Running Lua data_dir tests...")
 
@@ -46,12 +53,31 @@ local function run_tests()
     assert_equal("/steam/millennium/data/gratitude", data_dir.path(millennium, fs), "the data folder is in Millennium's data folder")
 
     -- The data folder is made when it's missing, and the old folder is used when it can't be
-    assert_equal("/steam/millennium/data/gratitude", data_dir.ensure(millennium, fs, logger, "/old"), "the data folder is used")
+    assert_equal("/steam/millennium/data/gratitude", data_dir.ensure(millennium, fs, logger, "/old", files), "the data folder is used")
     assert_equal("folder", fs.files["/steam/millennium/data/gratitude"], "and made when it's missing")
     fs = fake_fs({})
     fs.fail_mkdir = true
-    assert_equal("/old", data_dir.ensure(millennium, fs, logger, "/old"), "the old folder is used when the data folder can't be made")
-    assert_equal("/old", data_dir.ensure({}, fake_fs({}), logger, "/old"), "and when Millennium can't say where Steam is")
+    assert_equal("/old", data_dir.ensure(millennium, fs, logger, "/old", files), "the old folder is used when the data folder can't be made")
+    assert_equal("/old", data_dir.ensure({}, fake_fs({}), logger, "/old", files), "and when Millennium can't say where Steam is")
+    -- A folder that exists but refuses writes, and an empty answer from Millennium, both fall back
+    read_only = true
+    assert_equal("/old", data_dir.ensure(millennium, fake_fs({ ["/steam/millennium/data/gratitude"] = "folder" }), logger, "/old", files), "and when the data folder can't be written to")
+    read_only = false
+    assert_equal("/old", data_dir.ensure({ steam_path = function() return "" end }, fake_fs({}), logger, "/old", files), "and when Millennium gives an empty Steam folder")
+
+    -- macOS uses Millennium's own folder; other systems use the Steam folder
+    local mac = { steam_path = function() return "/Users/sam/Library/Application Support/Steam/Steam.AppBundle/Steam/Contents/MacOS" end, get_install_path = function() return "/Users/sam/Library/Application Support/Millennium" end }
+    assert_equal("/Users/sam/Library/Application Support/Millennium/data/gratitude", data_dir.path(mac, fake_fs({}), "OSX"), "on macOS the data folder is in Millennium's own folder, outside the Steam app")
+    assert_equal("/Users/sam/Library/Application Support/Millennium/data/gratitude", data_dir.ensure(mac, fake_fs({}), logger, "/old", files, "OSX"), "and is used there")
+    assert_equal("/old", data_dir.ensure({ get_install_path = function() return "" end }, fake_fs({}), logger, "/old", files, "OSX"), "macOS keeps the old folder when Millennium gives no folder")
+    assert_equal("/old", data_dir.ensure(millennium, fake_fs({}), logger, "/old", files, "OSX"), "or has no such function")
+    assert_equal("/steam/millennium/data/gratitude", data_dir.path(millennium, fake_fs({}), "Linux"), "on Linux it is in the Steam folder")
+    assert_equal("/steam/millennium/data/gratitude", data_dir.path(millennium, fake_fs({}), "Windows"), "and on Windows")
+    assert_equal("/steam/millennium/data/gratitude", data_dir.path(millennium, fake_fs({}), nil), "and when the system isn't known")
+
+    -- A plugin with no backend folder gives an empty name, which must not be read as a folder
+    fs = fake_fs({ ["/givers.json"] = "stray", ["givers.json"] = "stray" })
+    assert_equal(0, data_dir.adopt_legacy_files(fs, logger, "/new", { "" }, { "givers.json" }), "an empty old folder name is skipped")
 
     -- Files are copied once, from the first folder that has each
     fs = fake_fs({
@@ -81,6 +107,26 @@ local function run_tests()
     assert_equal(true, logged[1]:find("^error: ") ~= nil, "a failed copy is logged as an error")
     fs.fail_copy = false
     assert_equal(1, data_dir.adopt_legacy_files(fs, logger, "/new", { "/old" }, { "givers.json" }), "the copy is tried again next time")
+
+    -- A copy that fails or raises is reported, and the other files are still copied
+    fs = fake_fs({ ["/old/cache.json"] = "old cache", ["/old/givers.json"] = "old givers", ["/old/settings.json"] = "old settings" })
+    local copy = fs.copy
+    fs.copy = function(from, to)
+        if from == "/old/cache.json" then return nil end
+        if from == "/old/givers.json" then error("the copy blew up") end
+        return copy(from, to)
+    end
+    local count, left_behind = data_dir.adopt_legacy_files(fs, logger, "/new", { "/old" }, { "cache.json", "givers.json", "settings.json" })
+    assert_equal(1, count, "the files after a failed copy are still copied")
+    assert_equal("old settings", fs.files["/new/settings.json"], "the file after the failed ones was copied")
+    assert_equal("/old/cache.json", left_behind["cache.json"], "a file whose copy failed is reported with where it still is")
+    assert_equal("/old/givers.json", left_behind["givers.json"], "and so is a file whose copy raised an error")
+    assert_equal(nil, left_behind["settings.json"], "a copied file isn't reported")
+    assert_equal(nil, fs.files["/new/givers.json.copying"], "no temporary file is left by a copy that raised")
+    fs.copy = copy
+    count, left_behind = data_dir.adopt_legacy_files(fs, logger, "/new", { "/old" }, { "cache.json", "givers.json", "settings.json" })
+    assert_equal(2, count, "both are copied the next time")
+    assert_equal(nil, next(left_behind), "and nothing is left behind")
 
     print("All data_dir tests passed.")
 end
