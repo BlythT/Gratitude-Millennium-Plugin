@@ -25,6 +25,7 @@ export interface SteamClassSet {
   // Added to stats that can be clicked
   buttonStat: string;
   // Inside a stat: the icon's box, the box around the two lines of text, and the two lines
+  // The second statIcon name is the one that sets the icon's colour
   statIcon: string[];
   statText: string;
   statLabel: string;
@@ -40,7 +41,7 @@ export const STEAM_CLASS_SETS: SteamClassSet[] = [
     stat: 'pcJlQbCSw0s-',
     playtimeStat: 'lMK7gi3by4c-',
     buttonStat: '-VCaHeSjjEY-',
-    statIcon: ['mm2G4jPX0l0-', '_27C9eHxUmTE-'],
+    statIcon: ['mm2G4jPX0l0-', '_8UtT01H9PIw-'],
     statText: 'gQw-04bIsx0-',
     statLabel: 'uTs6uvkNsJc-',
     statValue: '_2a1N51LfkC0-',
