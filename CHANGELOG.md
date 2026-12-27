@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+## v1.5.1 - 2026-12-27
+
 ### Changed
 
 - The Gifted icon now gets its colour from Steam's own style for stat icons instead of copying it from a neighbouring icon. It looks the same.
