@@ -8,7 +8,7 @@ Primary file:
 
 - `main.lua`
 
-Runtime data files, kept in `<Steam>/millennium/data/gratitude/` (see `lib/data_dir.lua`; up to v1.4.3 they were in this directory):
+Runtime data files, kept in `<Steam>/millennium/data/gratitude/`, or on macOS in Millennium's own `data/gratitude/` (see `lib/data_dir.lua`; up to v1.4.3 they were in this directory, which is still used for a file that can't be copied, and for all of them when the data folder can't be written to):
 
 - `gratitude_cache.json`
 - `gratitude_consent.json`

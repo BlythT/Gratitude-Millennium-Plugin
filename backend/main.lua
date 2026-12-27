@@ -30,6 +30,15 @@ local giverStore = JsonStore.new(DATA_DIR, "gratitude_givers.json", "Giver store
 local friendsStore = JsonStore.new(DATA_DIR, "gratitude_friends.json", "Friends cache")
 local settingsStore = JsonStore.new(DATA_DIR, "gratitude_settings.json", "Settings store")
 local giftHistoryStore = JsonStore.new(DATA_DIR, "gratitude_gift_history.json", "Gift history")
+-- By file name, to point a store back at its old file when that couldn't be copied
+local STORES = {
+    ["gratitude_cache.json"] = cacheStore,
+    ["gratitude_consent.json"] = consentStore,
+    ["gratitude_friends.json"] = friendsStore,
+    ["gratitude_gift_history.json"] = giftHistoryStore,
+    ["gratitude_givers.json"] = giverStore,
+    ["gratitude_settings.json"] = settingsStore,
+}
 
 -- Global caches (in-memory)
 local GameLicenseCache = {}
@@ -773,11 +782,17 @@ end
 local function on_load()
     print("Gratitude plugin loaded")
 
-    -- Before anything is read: bring the files over from the old folder, the first time
+    -- Before anything is read: bring over any file the data folder doesn't have yet
     if DATA_DIR ~= LEGACY_DIR then
-        local ok, result = pcall(data_dir.adopt_legacy_files, fs, logger, DATA_DIR, { LEGACY_DIR }, STORE_FILES)
+        local ok, result, left_behind = pcall(data_dir.adopt_legacy_files, fs, logger, DATA_DIR, { LEGACY_DIR }, STORE_FILES)
         if not ok then
             logger:error("Couldn't copy the data files from " .. LEGACY_DIR .. ": " .. tostring(result))
+        end
+        -- Without this the plugin would start without the file, and saving would make a new one in
+        -- the data folder, after which the old one is never copied. The next start tries again.
+        for filename, old_path in pairs(left_behind or {}) do
+            STORES[filename].path = old_path
+            logger:warn("Using " .. old_path .. " until it can be copied")
         end
     end
     logger:info("Data folder: " .. DATA_DIR)
