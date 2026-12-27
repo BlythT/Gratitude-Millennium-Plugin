@@ -1,4 +1,4 @@
-import { IconsModule, definePlugin, Field, DialogButton, ToggleField, callable } from '@steambrew/client';
+import { IconsModule, Millennium, definePlugin, Field, DialogButton, ToggleField, callable } from '@steambrew/client';
 import { applyGiftHistory } from './injection/gifthistory';
 import { saveGifterSteamIDs } from './injection/gifterids';
 import { isGifterSearchRunning, startBackgroundGifterSearch } from './injection/historysearch';
@@ -185,6 +185,8 @@ const SettingsContent = () => {
 
 let consentModalShown = false;
 
+// The SDK has no type for a popup and passes one to the window hook as `object`. These are the parts
+// used here.
 interface SteamPopup {
 	m_strName: string;
 	m_popup?: {
@@ -193,7 +195,7 @@ interface SteamPopup {
 	window: Window;
 }
 
-// Popup callback to handle main window initialization
+// Sets up the main and Big Picture windows. It's called for every window, and ignores the others.
 async function onPopupCreation(popup: SteamPopup) {
 	if (!popup) {
 		return;
@@ -274,32 +276,17 @@ injectionEngine.register({
 	instanceKey: (doc) => `${detectAppId(doc) ?? ''}|${detectGameName(doc) ?? ''}`,
 });
 
-// Initialize: check for existing main window and register callback for new ones
+// Millennium runs the hook for each window Steam already has open, then for each new one
 function initializePopupHandling() {
-	// @ts-ignore - g_PopupManager exists on window but isn't typed
-	const g_PopupManager = window.g_PopupManager;
-
-	if (!g_PopupManager) {
-		logError('g_PopupManager not available');
+	// Optional in the SDK's types: an older Millennium may not have it
+	if (typeof Millennium.AddWindowCreateHook !== 'function') {
+		logError('Millennium.AddWindowCreateHook is not available');
 		return;
 	}
-
-	// Handle existing main window if already loaded
-	const existingMainWindow = g_PopupManager.GetExistingPopup?.('SP Desktop_uid0');
-	if (existingMainWindow) {
-		onPopupCreation(existingMainWindow);
-	}
-
-	// Register callback for newly created popups
-	if (typeof g_PopupManager.AddPopupCreatedCallback === 'function') {
-		g_PopupManager.AddPopupCreatedCallback(onPopupCreation);
-	} else {
-		logError('AddPopupCreatedCallback is not a function');
-	}
+	Millennium.AddWindowCreateHook((popup) => void onPopupCreation(popup as SteamPopup));
 }
 
 export default definePlugin(() => {
-	// Initialize popup handling with g_PopupManager for proper startup flow
 	initializePopupHandling();
 
 	return {

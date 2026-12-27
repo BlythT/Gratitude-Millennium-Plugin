@@ -1,4 +1,4 @@
-import { ConfirmModal, DialogLabel, showModal } from '@steambrew/client';
+import { ConfirmModal, DialogLabel, showModal, type ShowModalResult } from '@steambrew/client';
 import { t, giftDate as formatDate, uiLanguage } from '../i18n';
 import React, { useEffect, useState, ReactNode } from 'react';
 import { log, logError } from '../../lib/logger';
@@ -373,7 +373,7 @@ function GiverModalContent({
 
 export function showGiverModal(options: GiverModalOptions): void {
 	const { parentWindow } = options;
-	let modalResult: { Close: () => void } | null = null;
+	let modalResult: ShowModalResult | null = null;
 
 	try {
 		log(

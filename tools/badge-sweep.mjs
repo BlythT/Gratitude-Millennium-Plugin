@@ -44,11 +44,15 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
-import { SELECTORS, POPUPS } from '../frontend/types.ts';
+import { STEAM_CLASS_SETS } from '../lib/steam-classes.ts';
+import { selectorsFor, POPUPS } from '../lib/steam-selectors.ts';
 import { chooseLicenseByDate } from '../lib/license-by-date.ts';
 import { giftVerdictForApp, formatLicenseDate, checkLicensesPrintFormat } from '../lib/client-licenses.ts';
 import { captureLicensesPrint } from './license-list-capture.mjs';
 import { resolveLanguage, translate } from '../lib/i18n/index.ts';
+
+// The plugin's own list only: Millennium's class table is available only inside Steam
+const SELECTORS = selectorsFor(STEAM_CLASS_SETS);
 
 const GIFT = 'Gift/Guest Pass';
 

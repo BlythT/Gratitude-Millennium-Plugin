@@ -15,6 +15,7 @@ All notable changes to this project will be documented in this file.
 - When you enter someone's custom Steam profile link (steamcommunity.com/id/name), Gratitude now saves that player's SteamID, so their picture and name still show if they change the link.
 - Gifters you saved earlier with only a custom link are updated the same way the first time this version starts.
 - If the player isn't on your friends list, Gratitude finds their SteamID by asking Steam's website for the public profile behind the link.
+- When a Steam update renames its styles, the Gifted badge now keeps working as soon as Millennium supports the new client, without waiting for a Gratitude update. Gratitude's own list of names is still there as a backup.
 
 ### Removed
 

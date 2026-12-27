@@ -57,7 +57,7 @@ graph TD
 | Context | Main File / Folder | Environment & Execution Context | Capabilities & Limits |
 | :--- | :--- | :--- | :--- |
 | **Backend** | [backend/main.lua](backend/main.lua) | Lua execution runtime running directly on the host system. | Has full filesystem access. Persists state, runs database lookups, and exposes callback functions called by the Frontend and Webkit. |
-| **Frontend** | [frontend/](frontend) | React & TypeScript running inside Steam's main library interface. | Detects active games, hooks popup/window events via `window.g_PopupManager`, listens to DOM mutations, and patches Steam UI. Restricted by Chromium sandbox (cannot write to host disk directly). |
+| **Frontend** | [frontend/](frontend) | React & TypeScript running inside Steam's main library interface. | Detects active games, hooks popup/window events via the SDK's `Millennium.AddWindowCreateHook`, listens to DOM mutations, and patches Steam UI. Restricted by Chromium sandbox (cannot write to host disk directly). |
 | **Webkit** | [webkit/index.tsx](webkit/index.tsx) | Plain JavaScript & DOM running inside Steam browser views (Store/Community). | Runs on web pages like `store.steampowered.com` or `steamcommunity.com`. Uses standard browser `fetch` to scrape page markup. Cannot access Steam's React layer or direct host resources. |
 
 ---
@@ -137,7 +137,7 @@ Injected components must appear in the same frame as the Steam markup they attac
 
 > [!NOTE]
 > **Steam Client DOM Selector Instability**
-> Steam updates its client application regularly, changing class names and DOM shapes. Selectors are centralized in [types.ts](frontend/types.ts). If the badge stops showing up in the Steam library, verify that:
+> Steam updates its client application regularly, changing class names and DOM shapes. Selectors are built in [steam-selectors.ts](lib/steam-selectors.ts) and exported to the frontend by [types.ts](frontend/types.ts). Their class names come from Millennium's `playSectionClasses` first, then the list in [steam-classes.ts](lib/steam-classes.ts). The badge sweep uses only the list. If the badge stops showing up in the Steam library, verify that:
 > - `SELECTORS.standard.tooltipContainer` (playtime layout block for standard UI)
 > - `SELECTORS.bigPicture.tooltipContainer` (playtime layout block for Big Picture Mode)
 > still match Steam's client markup.
@@ -161,6 +161,7 @@ Injected components must appear in the same frame as the Steam markup they attac
 - [frontend/components/ConsentModal.tsx](frontend/components/ConsentModal.tsx): Overlay asking users for authorization to read/write license history.
 - [webkit/index.tsx](webkit/index.tsx): Embedded web scraper. Queries Steam store licenses and the Community inventory history.
 - [lib/license-matching.js](lib/license-matching.js): Pure JS normalization and string comparison logic for identifying gifted games.
+- [lib/steam-selectors.ts](lib/steam-selectors.ts): Builds the badge's class names, DOM selectors and Steam window names.
 - [lib/steamid.ts](lib/steamid.ts): Utility for translating between SteamID64 and 32-bit Account IDs across contexts.
 - [tools/license-match-report.mjs](tools/license-match-report.mjs): Testing script to execute matches on offline HTML snapshots and output statistics.
 

@@ -1,12 +1,13 @@
 import React from 'react';
 import ReactDOM from 'react-dom';
+import type { Root, createRoot } from 'react-dom/client';
 import { InjectionConfig } from './types';
 import { choosePlacement, needsMove, type Placement } from './placement';
 import { log, logError } from '../../../lib/logger';
 
 interface InjectedNode {
   container: HTMLElement | null;
-  reactRoot: any | null;
+  reactRoot: Root | null;
   teardownObserver: MutationObserver | null;
   instanceKey?: string;
 }
@@ -134,15 +135,17 @@ class InjectionEngine {
     // root.render on its own schedules the render for a later task, and right after a page change
     // Steam's UI keeps that task waiting 100ms or more, so the component popped in after the page.
     // flushSync renders it now, in the same task as its container, before the browser paints.
-    let root: any;
+    let root: Root | undefined;
     try {
-      root = (ReactDOM as any).createRoot(container);
+      // At runtime this ReactDOM is Steam's own, which has createRoot. React's types declare it in
+      // 'react-dom/client' instead, hence the cast.
+      const mounted =(ReactDOM as unknown as { createRoot: typeof createRoot }).createRoot(container);
+      root = mounted;
       const element = React.createElement(config.component, { doc });
-      const flushSync = (ReactDOM as any).flushSync;
-      if (typeof flushSync === 'function') {
-        flushSync(() => root.render(element));
+      if (typeof ReactDOM.flushSync === 'function') {
+        ReactDOM.flushSync(() => mounted.render(element));
       } else {
-        root.render(element);
+        mounted.render(element);
       }
     } catch (error) {
       // Leave nothing behind, and wait before retrying: the sweep runs on every DOM change, so a
