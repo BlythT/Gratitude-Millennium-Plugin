@@ -1,10 +1,10 @@
-import { ConfirmModal, DialogLabel, showModal, type ShowModalResult } from '@steambrew/client';
+import { ConfirmModal, DialogLabel, TextField, showModal, type ShowModalResult } from '@steambrew/client';
 import { t, giftDate as formatDate, uiLanguage } from '../i18n';
 import React, { useEffect, useState, ReactNode } from 'react';
 import { log, logError } from '../../lib/logger';
 import { giverCache } from '../injection/givercache';
 import { isTruthy } from '../utils/truthy';
-import type { GiverData, GiverSource } from '../types';
+import { POPUPS, type GiverData, type GiverSource } from '../types';
 import { GifterChooser, SteamPartBoundary } from './GifterChooser';
 import { steamFriendParts, type FriendParts } from '../steam/friendParts';
 import { parseProfileEntry } from '../../lib/steam-friend-parts';
@@ -92,6 +92,7 @@ function profileOf(profileField: string): { steamID64?: string; profileUrl?: str
 }
 
 function GiverModalContent({
+	parentWindow,
 	steamUserID,
 	gameTitle,
 	licenseKey,
@@ -107,6 +108,7 @@ function GiverModalContent({
 		existingGiver?.profileUrl ?? existingGiver?.steamID64 ?? '',
 	);
 	const [notes, setNotes] = useState(existingGiver?.notes ?? '');
+	const bigPicture = (parentWindow as Window).name === POPUPS.bigPicture;
 	const [source, setSource] = useState<GiverSource>(existingGiver?.source ?? 'manual');
 	const [linkedFriendID, setLinkedFriendID] = useState<string | undefined>(undefined);
 	const [isSaving, setIsSaving] = useState(false);
@@ -323,29 +325,38 @@ function GiverModalContent({
 				}}
 				onEmailSearch={handleEmailSearch}
 			/>
-			<FormGroup label={t('giver.notes')}>
-				<textarea
+			{/* TODO: a multi-line input would suit Notes better in Big Picture too, but Millennium's SDK doesn't expose one */}
+			{bigPicture ? (
+				<TextField
+					label={t('giver.notes')}
 					value={notes}
-					onChange={(event: React.ChangeEvent<HTMLTextAreaElement>) => setNotes(event.target.value)}
-					rows={3}
-					style={{
-						background: 'rgba(0, 0, 0, 0.2)',
-						border: '1px solid rgba(255, 255, 255, 0.12)',
-						borderRadius: '4px',
-						color: 'inherit',
-						padding: '8px 10px',
-						fontFamily: 'inherit',
-						fontSize: '13px',
-						resize: 'vertical',
-						outline: 'none',
-						transition: 'border-color 0.2s',
-						width: '100%',
-						boxSizing: 'border-box',
-					}}
-					onFocus={(e: React.FocusEvent<HTMLTextAreaElement>) => { e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.3)'; }}
-					onBlur={(e: React.FocusEvent<HTMLTextAreaElement>) => { e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.12)'; }}
+					onChange={(event) => setNotes(event.currentTarget.value)}
 				/>
-			</FormGroup>
+			) : (
+				<FormGroup label={t('giver.notes')}>
+					<textarea
+						value={notes}
+						onChange={(event: React.ChangeEvent<HTMLTextAreaElement>) => setNotes(event.target.value)}
+						rows={3}
+						style={{
+							background: 'rgba(0, 0, 0, 0.2)',
+							border: '1px solid rgba(255, 255, 255, 0.12)',
+							borderRadius: '4px',
+							color: 'inherit',
+							padding: '8px 10px',
+							fontFamily: 'inherit',
+							fontSize: '13px',
+							resize: 'vertical',
+							outline: 'none',
+							transition: 'border-color 0.2s',
+							width: '100%',
+							boxSizing: 'border-box',
+						}}
+						onFocus={(e: React.FocusEvent<HTMLTextAreaElement>) => { e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.3)'; }}
+						onBlur={(e: React.FocusEvent<HTMLTextAreaElement>) => { e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.12)'; }}
+					/>
+				</FormGroup>
+			)}
 			{statusMessage ? (
 				<div style={{ fontSize: '12px', opacity: 0.8 }}>{statusMessage}</div>
 			) : null}

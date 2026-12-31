@@ -13,6 +13,10 @@ All notable changes to this project will be documented in this file.
 - If a Steam update changes the borrowed controls, the gifter window shows plain name and profile fields instead.
 - When Steam renames its styles, the Gifted badge keeps working as soon as Millennium supports the new client. Gratitude's own list of names is still there as a backup.
 
+### Fixed
+
+- You can now reach Notes with a controller in Big Picture mode, and selecting it opens Steam's on-screen keyboard. In Big Picture, Notes is a single line.
+
 ### Removed
 
 - The "Show Steam links" setting. The profile field is now always there when you type in a gifter.
