@@ -3,7 +3,7 @@
 // which Steam's own UI uses for player links, over the client's connection. For anyone else the
 // backend asks Steam's website. Nothing here is saved to disk.
 
-import { callable, findModuleExport } from '@steambrew/client';
+import { callable, findModuleExport, sleep } from '@steambrew/client';
 import { customLinkName, customLinkOwners, normalizeProfileUrl, type LinkedAccount } from '../../lib/gift-history';
 import { logError } from '../../lib/logger';
 import { steamFriends } from './friendParts';
@@ -22,8 +22,6 @@ interface PlayerService {
 const BATCH = 100;
 const FRIENDS_WAIT_MS = 30 * 1000;
 const FRIENDS_POLL_MS = 2000;
-
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function loadOwners(): Promise<Map<string, string> | null> {
 	let ids = steamFriends().map((friend) => friend.steamid64);
