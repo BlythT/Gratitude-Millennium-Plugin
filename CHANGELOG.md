@@ -6,22 +6,17 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
-- The gifter window now picks friends using Steam's own controls. You get a searchable list that looks like Steam's chat friend picker, with each friend's picture, nickname mark and current online or in-game status, and the people you chatted with most recently at the top.
-- For someone who isn't on your friends list, such as a person who sent a gift card or has since unfriended you, choose "Not on your friends list?" under the field, or the last row of the list, which shows the name you've typed in the search box if there is one. Then enter a name and, if you have it, their Steam profile link or SteamID.
-- A friend picked from the list is saved with their SteamID, including friends with a custom profile link, and without a second name in brackets.
-- The gift details show a friend's picture and name the way Steam does.
-- If a Steam update changes the controls Gratitude borrows, the gifter window shows plain name and profile fields instead.
-- Gratitude no longer reads your Steam Community friends page or keeps a copy of your friends list. When it needs to know which friend a custom profile link belongs to, it asks Steam, and doesn't save your friends' links. The `gratitude_friends.json` file left by an earlier version is deleted when Gratitude starts.
-- When you enter someone's custom Steam profile link (steamcommunity.com/id/name), Gratitude now saves that player's SteamID, so their picture and name still show if they change the link.
-- Gifters you saved earlier with only a custom link are updated the same way the first time this version starts.
-- If the player isn't on your friends list, Gratitude finds their SteamID by asking Steam's website for the public profile behind the link.
-- When a Steam update renames its styles, the Gifted badge now keeps working as soon as Millennium supports the new client, without waiting for a Gratitude update. Gratitude's own list of names is still there as a backup.
+- You now pick friends from a searchable list built from Steam's own controls, which looks like Steam's chat friend picker. It shows pictures and online or in-game status, with recent chats first.
+- You can still type in someone who isn't on your friends list. Enter their name and, if you like, their Steam profile link or SteamID.
+- A custom profile link (steamcommunity.com/id/name) is now saved as that player's SteamID, so they still show if they change the link. This also updates gifters you saved earlier, and for non-friends Gratitude asks Steam's website for the public profile behind the link.
+- Gratitude no longer reads your Steam Community friends page or keeps a copy of your friends list. The leftover `gratitude_friends.json` file is deleted.
+- If a Steam update changes the borrowed controls, the gifter window shows plain name and profile fields instead.
+- When Steam renames its styles, the Gifted badge keeps working as soon as Millennium supports the new client. Gratitude's own list of names is still there as a backup.
 
 ### Removed
 
-- The "Show Steam links" setting. The profile field is now always there when you enter a gifter by hand.
-- The "Fetch Friends" button in the gifter window, as the list comes straight from Steam.
-- The friends count in Gratitude's settings.
+- The "Show Steam links" setting. The profile field is now always there when you type in a gifter.
+- The "Fetch Friends" button and the friends count in settings, as the list now comes straight from Steam.
 
 ## v1.5.1 - 2026-12-27
 
