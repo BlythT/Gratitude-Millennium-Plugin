@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+## v1.6.0 - 2026-12-31
+
 ### Changed
 
 - You now pick friends from a searchable list built from Steam's own controls, which looks like Steam's chat friend picker. It shows pictures and online or in-game status, with recent chats first.
