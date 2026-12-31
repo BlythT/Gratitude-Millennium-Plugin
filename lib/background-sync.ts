@@ -1,4 +1,4 @@
-// Keeps the automatic (background) license and friends syncs out of Steam's way.
+// Keeps the automatic (background) license sync out of Steam's way.
 //
 // Steam loads the Store home page in the background at every launch, so an automatic sync would
 // otherwise fetch licenses while the Library is still loading. Automatic syncs therefore wait
@@ -7,8 +7,6 @@
 
 // How often the automatic "has the license count changed?" check may run
 export const LICENSE_CHECK_INTERVAL_MS = 10 * 60 * 1000;
-// How often the friends list may be refreshed automatically
-export const FRIENDS_SYNC_INTERVAL_MS = 6 * 60 * 60 * 1000;
 // Extra wait after the page is idle, so Steam's own startup and Library loading go first
 export const BACKGROUND_START_DELAY_MS = 5000;
 // Longest wait for the browser to report idle time
@@ -55,7 +53,6 @@ export function recordRun(storage: KeyValueStorage | undefined, key: string, now
 }
 
 export const licenseCheckKey = (steamUserID: string) => `gratitude:lastLicenseCheck:${steamUserID}`;
-export const friendsSyncKey = (steamUserID: string) => `gratitude:lastFriendsSync:${steamUserID}`;
 
 // Resolves once the page has finished loading, the browser has had idle time (or IDLE_TIMEOUT_MS
 // passed), and a further delayMs has gone by.

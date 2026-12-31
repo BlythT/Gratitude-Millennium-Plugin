@@ -1,3 +1,5 @@
+import type { ShowModalResult } from '@steambrew/client';
+
 // Shows a modal and checks it really appeared, retrying with longer waits if it didn't.
 //
 // During Steam's startup the main window can drop a modal: early on showModal returns a handle
@@ -5,9 +7,8 @@
 // the Library. A fixed delay is a guess that some machines lose, so each attempt is checked, and a
 // shown modal is watched for a while and shown again if it disappears without an answer.
 
-export interface ModalHandle {
-	Close: () => void;
-}
+// Only Close is used, so this is that part of what the SDK's showModal returns
+export type ModalHandle = Pick<ShowModalResult, 'Close'>;
 
 export interface ShowWithRetryOptions {
 	// Wait before each attempt; one attempt per entry

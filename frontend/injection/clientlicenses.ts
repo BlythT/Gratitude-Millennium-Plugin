@@ -1,4 +1,4 @@
-import { callable } from '@steambrew/client';
+import { callable, sleep } from '@steambrew/client';
 import { log, logError } from '../../lib/logger';
 import { parseLicensesPrint, type ClientLicense } from '../../lib/client-licenses';
 
@@ -52,7 +52,7 @@ async function captureLicensesPrint(): Promise<string | null> {
 		consoleApi.ExecCommand('licenses_print');
 		const start = Date.now();
 		while (Date.now() - start < MAX_WAIT_MS) {
-			await new Promise((resolve) => setTimeout(resolve, 100));
+			await sleep(100);
 			if (started && Date.now() - lastSpewAt >= QUIET_MS) return chunks.join('');
 		}
 		logError(`licenses_print didn't ${started ? 'finish' : 'start'} within ${MAX_WAIT_MS / 1000}s.`);

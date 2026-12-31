@@ -10,6 +10,7 @@ Key areas:
 - `components/`: React modal and settings UI
 - `display/`: injected gifted badge DOM builders
 - `injection/`: DOM observation, page detection, cache coordination
+- `steam/`: Steam's internal components, found in the running client
 - `types.ts`: shared selectors, icons, and UI-facing types
 
 ## Responsibilities
@@ -39,7 +40,8 @@ Key areas:
 
 - Frontend reads persisted data through Millennium callables and local cache helpers.
 - If a backend call takes multiple params, be careful: Lua may receive them in a reordered sequence.
-- After mutating giver or friends data, make sure any frontend cache is invalidated or refreshed.
+- Get the SteamID for a custom profile link from `steamIDForCustomLink` in `steam/profileLinks.ts`, and save it in place of the link.
+- After mutating giver data, make sure any frontend cache is invalidated or refreshed.
 
 ## Working Safely
 

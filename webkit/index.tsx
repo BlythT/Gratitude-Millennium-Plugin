@@ -28,9 +28,7 @@ function w(key, vars) {
 	return translate(resolveLanguage(document.documentElement.lang), key, vars);
 }
 import {
-	FRIENDS_SYNC_INTERVAL_MS,
 	LICENSE_CHECK_INTERVAL_MS,
-	friendsSyncKey,
 	isDue,
 	licenseCheckKey,
 	readLastRun,
@@ -41,7 +39,6 @@ import {
 
 const setGameLicenseData = callable('SetGameLicenseData');
 const getCompletedLicenseCount = callable('GetCompletedLicenseCount');
-const setFriendsCache = callable('SetFriendsCache');
 const setGiftHistory = callable('SetGiftHistory');
 const getGiftHistory = callable('GetGiftHistory');
 const getGameLicenseData = callable('GetGameLicenseData');
@@ -95,16 +92,12 @@ export default async function WebkitMain() {
 	}
 
 	if (!(await isStorageAllowed(steamUserID))) {
-		log('Local storage not allowed for this account; skipping license and friends sync.');
+		log('Local storage not allowed for this account; skipping license sync.');
 		return;
 	}
 
 	void maybeSyncLicenses(steamUserID).catch((error) => {
 		logError('Unexpected error during license sync:', error);
-	});
-
-	void maybeSyncFriends(steamUserID).catch((error) => {
-		logError('Unexpected error during friends sync:', error);
 	});
 
 	void maybeImportGifters(steamUserID).catch((error) => {
@@ -690,73 +683,6 @@ async function syncLicensePages(steamUserID, isExplicitSync) {
 	return false;
 }
 
-async function maybeSyncFriends(steamUserID) {
-	const currentUrl = new URL(window.location.href);
-	if (currentUrl.origin !== 'https://steamcommunity.com') {
-		log('Skipping friends sync outside Steam Community origin.');
-		return;
-	}
-
-	const isExplicitSync = takeExplicitSyncFlag();
-	const storageKey = friendsSyncKey(steamUserID);
-	if (isExplicitSync) {
-		showSyncOverlay(w('sync.titleFriends'), w('sync.friendsFetching'));
-	} else if (!(await readyForBackgroundSync('friends sync', storageKey, FRIENDS_SYNC_INTERVAL_MS))) {
-		return;
-	}
-
-	const html = await fetchPage('https://steamcommunity.com/my/friends/', syncPriority(isExplicitSync));
-	if (!html) {
-		log('Failed to fetch Steam friends page.');
-		if (isExplicitSync) {
-			updateSyncOverlay(w('sync.friendsFailed'));
-			setTimeout(closeSyncOverlay, 2000);
-		}
-		return;
-	}
-
-	const parser = new DOMParser();
-	const doc = parser.parseFromString(html, 'text/html');
-	const friendList = doc.querySelector('#friends_list');
-	if (!friendList) {
-		log('friends_list not found in the HTML.');
-		if (isExplicitSync) {
-			updateSyncOverlay(w('sync.friendsNone'));
-			setTimeout(closeSyncOverlay, 2000);
-		}
-		return;
-	}
-
-	if (isExplicitSync) {
-		updateSyncOverlay(w('sync.friendsReading'), 50);
-	}
-
-	const friends = parseFriendsList(friendList);
-	log(`Parsed ${friends.length} Steam friends`);
-
-	try {
-		// The backend reports a failed save by returning false, not by throwing
-		const saved = await setFriendsCache({ friendsJson: JSON.stringify(friends), steamUserID });
-		if (saved === false || saved === 'false') {
-			throw new Error('backend rejected the friends list');
-		}
-		log('Friends cache sent to backend successfully.');
-		recordRun(pageStorage(), storageKey, Date.now());
-		if (isExplicitSync) {
-			updateSyncOverlay(w('sync.complete'), 100);
-			setTimeout(() => {
-				window.location.href = 'steam://open/games';
-			}, 1000);
-		}
-	} catch (error) {
-		logError('Error sending friends cache to backend:', error);
-		if (isExplicitSync) {
-			updateSyncOverlay(w('sync.friendsSaveFailed'));
-			setTimeout(closeSyncOverlay, 2000);
-		}
-	}
-}
-
 function showSyncOverlay(title, initialStatus) {
 	const overlayId = 'gratitude-sync-overlay';
 	if (document.getElementById(overlayId)) return;
@@ -866,106 +792,6 @@ function parseLicenseTable(table) {
 	});
 
 	return licenses;
-}
-
-function parseFriendsList(root) {
-	const rows = Array.from(root.querySelectorAll('.friend_block_v2'));
-	const friends = [];
-
-	for (const row of rows) {
-		const steamID64 = row.getAttribute('data-steamid')?.trim();
-		const profileUrl = row.querySelector('.selectable_overlay[href]')?.href?.trim();
-		const avatarUrl = row.querySelector('.player_avatar img[src]')?.src?.trim();
-		const displayName = getFriendDisplayName(row);
-		const nicknameOrAlias = getFriendAlias(row, displayName, profileUrl);
-
-		if (!steamID64 || !displayName) {
-			logError('Skipping friend row with incomplete data.');
-			continue;
-		}
-
-		friends.push({
-			steamID64,
-			profileUrl: profileUrl || undefined,
-			displayName,
-			nicknameOrAlias,
-			avatarUrl: avatarUrl || undefined,
-		});
-	}
-
-	return friends;
-}
-
-function getFriendDisplayName(row) {
-	const content = row.querySelector('.friend_block_content');
-	if (!content) {
-		return '';
-	}
-
-	const contentClone = content.cloneNode(true);
-	const nicknameHint = contentClone.querySelector('.player_nickname_hint');
-	if (nicknameHint) {
-		nicknameHint.remove();
-	}
-
-	const gameName = row.querySelector('.friend_game_link')?.textContent?.trim();
-	const lastOnlineText = row.querySelector('.friend_last_online_text')?.textContent?.trim();
-	const lines = (contentClone.textContent ?? '')
-		.split('\n')
-		.map((line) => line.trim())
-		.filter(Boolean)
-		.filter((line) => line !== gameName && line !== lastOnlineText);
-
-	return lines[0] ?? '';
-}
-
-function getFriendAlias(row, displayName, profileUrl) {
-	const aliases = new Set();
-
-	const dataSearch = row.getAttribute('data-search');
-	if (dataSearch && displayName) {
-		const parts = dataSearch.split(' ; ');
-		const lowerDisplay = displayName.toLowerCase();
-
-		[parts[0], parts[2]].forEach((part) => {
-			if (!part) return;
-			const name = part.trim();
-			if (name && name.toLowerCase() !== lowerDisplay) {
-				aliases.add(name);
-			}
-		});
-	}
-
-	const profileSlug = getProfileSlug(profileUrl);
-	if (
-		profileSlug &&
-		displayName &&
-		profileSlug.toLowerCase() !== displayName.toLowerCase() &&
-		!isSteamID64(profileSlug)
-	) {
-		aliases.add(profileSlug);
-	}
-
-	if (aliases.size === 0) {
-		return undefined;
-	}
-
-	// Spread, not Array.from: Community pages load Prototype.js, whose Array.from drops a Set's items
-	return [...aliases].join(' | ');
-}
-
-function getProfileSlug(profileUrl) {
-	if (!profileUrl) {
-		return undefined;
-	}
-
-	const trimmedUrl = profileUrl.replace(/\/+$/, '');
-	const segments = trimmedUrl.split('/');
-	return segments[segments.length - 1] || undefined;
-}
-
-function isSteamID64(value) {
-	return /^\d{17}$/.test(value.trim());
 }
 
 // Standardise date format (Last Played is Mar 5, 2025 while License Data is 5 Mar, 2025)

@@ -8,11 +8,12 @@ Primary file:
 
 - `main.lua`
 
+Modules are in `lib/`, with tests in `tools/test_*.lua` (`npm run test:lua`).
+
 Runtime data files, kept in `<Steam>/millennium/data/gratitude/`, or on macOS in Millennium's own `data/gratitude/` (see `lib/data_dir.lua`; up to v1.4.3 they were in this directory, which is still used for a file that can't be copied, and for all of them when the data folder can't be written to):
 
 - `gratitude_cache.json`
 - `gratitude_consent.json`
-- `gratitude_friends.json`
 - `gratitude_givers.json`
 - `gratitude_gift_history.json`
 - `gratitude_settings.json`
@@ -24,8 +25,8 @@ These JSON files are runtime state, not source files. Avoid editing or deleting 
 - Persist per-account license cache
 - Persist per-account consent state
 - Persist per-account giver records
-- Persist per-account friends cache
 - Expose callable methods used by `frontend/` and `webkit/`
+- Look up the SteamID behind a custom profile link for the frontend (`ResolveCustomProfile`, `lib/profile_lookup.lua`)
 
 ## Important Backend Rules
 
@@ -33,7 +34,7 @@ These JSON files are runtime state, not source files. Avoid editing or deleting 
 - Keep license cache shape compatible with frontend expectations:
   - input from webkit: `{ item, date, acquisition }`
   - stored cache: `{ [gameName]: { date, acquisition } }`
-- Keep giver and friends data isolated per Steam account.
+- Keep giver data isolated per Steam account.
 - Native file access belongs here, not in `frontend/` or `webkit/`.
 
 ## Callable Gotcha
@@ -61,4 +62,3 @@ Repo-specific rule:
   - consent save/load
   - cache clear and repopulate
   - giver add/edit/delete
-  - friends cache save/load

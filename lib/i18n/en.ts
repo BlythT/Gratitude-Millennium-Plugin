@@ -23,7 +23,7 @@ export const en = {
 	'giver.unknown': 'Unknown',
 	'giver.openProfile': 'Open Steam profile',
 	'giver.manualEntry': 'Manual giver entry',
-	'giver.profileField': 'Steam Profile URL / ID',
+	'giver.profileField': 'Steam Profile URL / ID (optional)',
 	'giver.edit': 'Edit',
 	'giver.save': 'Save',
 	'giver.cancel': 'Cancel',
@@ -34,12 +34,9 @@ export const en = {
 
 	// Friend suggestions in the giver dialog
 	'friends.displayName': 'Display Name',
-	'friends.linked': 'Linked to Steam Profile',
 	'friends.searchGmail': 'Search Gmail for gift email',
-	'friends.loading': 'Loading friends...',
-	'friends.noList': 'No friends list found.',
-	'friends.noMatch': 'No matching friends found.',
-	'friends.fetch': 'Fetch Friends',
+	'chooser.notOnList': 'Not on your friends list?',
+	'chooser.backToFriends': 'Choose from your friends list',
 
 	// The consent prompt
 	'consent.title': 'Gratitude: Local Storage Permission',
@@ -51,14 +48,12 @@ export const en = {
 	'settings.deniedLabel': 'Plugin Disabled: Data Access Denied',
 	'settings.deniedDescription': 'Gratitude cannot function without permission to read your Steam license history. Please grant permission to re-enable the plugin.',
 	'settings.grant': 'Grant Permission',
-	'settings.showLinks': 'Show Steam links',
-	'settings.showLinksDescription': 'Show and edit profile links and IDs.',
 	'settings.playSound': 'Party sounds',
 	'settings.playSoundDescription': 'Play a popper and party horn with the confetti.',
 	'settings.historyLabel': 'Gift History',
 	'settings.historyNotReady': 'Gift History not initialized! Please visit the Store page and come back.',
 	'settings.cachesLabel': 'Scraped Caches',
-	'settings.cachesCounts': 'Licenses: {licenses} | Friends: {friends}',
+	'settings.cachesCounts': 'Licenses: {licenses}',
 	'settings.clearCaches': 'Clear Scraped Caches',
 	'settings.yourData': 'Your Data',
 	'settings.yourDataDescription': 'Saved gifters: {count}. Found in your Steam history: {history}. These are never cleared automatically.',
@@ -79,7 +74,6 @@ export const en = {
 
 	// The sync overlay on Steam Store and Community pages
 	'sync.titleLicenses': 'Gratitude: Syncing Licenses',
-	'sync.titleFriends': 'Gratitude: Syncing Friends',
 	'sync.connecting': 'Connecting to the Steam Store...',
 	'sync.licenses': 'Syncing licenses...',
 	'sync.licensesPage': 'Syncing licenses (page {page} of {pages})...',
@@ -88,11 +82,6 @@ export const en = {
 	'sync.busy': 'Steam is busy. Trying page {page} again in {seconds}s...',
 	'sync.complete': 'Sync complete! Returning to Library...',
 	'sync.incomplete': "Sync didn't finish, so some gift data may be missing. Please try again later.",
-	'sync.friendsFetching': 'Fetching friends list from Steam...',
-	'sync.friendsFailed': "Couldn't fetch your friends list.",
-	'sync.friendsNone': 'No friends list found.',
-	'sync.friendsReading': 'Reading friends list...',
-	'sync.friendsSaveFailed': "Couldn't save your friends list.",
 } as const;
 
 export type MessageKey = keyof typeof en;

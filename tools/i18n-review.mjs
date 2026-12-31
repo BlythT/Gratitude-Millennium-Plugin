@@ -46,8 +46,8 @@ const sample = { date: 'Dec 22, 2012' };
 const sections = STEAM_LANGUAGES.map(({ code, name, steam }) => {
 	const date = formatGiftDate(sample.date, code);
 	const rows = keys.map((key) => {
-		const text = translate(code, key, { date, name: 'Sam', note: '…', licenses: 657, friends: 36, count: 1 });
-		const english = translate('en', key, { date: sample.date, name: 'Sam', note: '…', licenses: 657, friends: 36, count: 1 });
+		const text = translate(code, key, { date, name: 'Sam', note: '…', licenses: 657, count: 1 });
+		const english = translate('en', key, { date: sample.date, name: 'Sam', note: '…', licenses: 657, count: 1 });
 		const mark = flagged.has(`${code}|${key}`) ? ' class="flag"' : '';
 		return `<tr${mark}><td class="key">${escape(key)}</td><td>${escape(english)}</td><td lang="${code}">${escape(text)}</td></tr>`;
 	}).join('');

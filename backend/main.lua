@@ -9,6 +9,10 @@ local JsonStore = require("lib.JsonStore")
 local json_guard = require("lib.json_guard")
 local cache_merger = require("lib.cache_merger")
 local browser_hooks = require("lib.browser_hooks")
+local profile_lookup = require("lib.profile_lookup")
+
+-- A Millennium without the http module should still load the backend
+local has_http, http = pcall(require, "http")
 
 local data_dir = require("lib.data_dir")
 
@@ -19,7 +23,6 @@ local DATA_DIR = data_dir.ensure(millennium, fs, logger, LEGACY_DIR)
 local STORE_FILES = {
     "gratitude_cache.json",
     "gratitude_consent.json",
-    "gratitude_friends.json",
     "gratitude_gift_history.json",
     "gratitude_givers.json",
     "gratitude_settings.json",
@@ -27,7 +30,6 @@ local STORE_FILES = {
 local cacheStore = JsonStore.new(DATA_DIR, "gratitude_cache.json", "Game license cache")
 local consentStore = JsonStore.new(DATA_DIR, "gratitude_consent.json", "Consent state")
 local giverStore = JsonStore.new(DATA_DIR, "gratitude_givers.json", "Giver store")
-local friendsStore = JsonStore.new(DATA_DIR, "gratitude_friends.json", "Friends cache")
 local settingsStore = JsonStore.new(DATA_DIR, "gratitude_settings.json", "Settings store")
 local giftHistoryStore = JsonStore.new(DATA_DIR, "gratitude_gift_history.json", "Gift history")
 -- By file name, to point a store back at its old file when that couldn't be copied
@@ -44,7 +46,6 @@ local STORES = {
 local GameLicenseCache = {}
 local consentState = {}
 local GiverStore = {}
-local FriendsCacheStore = {}
 local SettingsStore = {}
 local GiftHistoryStore = {}
 
@@ -93,19 +94,6 @@ local function load_givers_from_file()
     local loaded = giverStore:load(nil)
     if loaded and next(loaded) ~= nil then
         GiverStore = loaded
-        return true
-    end
-    return false
-end
-
-local function save_friends_to_file()
-    return friendsStore:save(FriendsCacheStore)
-end
-
-local function load_friends_from_file()
-    local loaded = friendsStore:load(nil)
-    if loaded and next(loaded) ~= nil then
-        FriendsCacheStore = loaded
         return true
     end
     return false
@@ -198,44 +186,6 @@ local function normalize_giver_payload(payload, steamUserID)
     return normalized
 end
 
-local function normalize_friend_rows(decodedFriends)
-    if type(decodedFriends) ~= "table" then
-        return nil, "friends payload must decode to an array"
-    end
-
-    local normalizedFriends = {}
-    local now = os.time()
-
-    for _, friend in ipairs(decodedFriends) do
-        if type(friend) == "table" and type(friend.steamID64) == "string" and friend.steamID64 ~= "" and
-            type(friend.displayName) == "string" and friend.displayName ~= "" then
-            local normalizedFriend = {
-                steamID64 = friend.steamID64,
-                displayName = friend.displayName,
-                updatedAt = now,
-            }
-
-            if type(friend.profileUrl) == "string" and friend.profileUrl ~= "" then
-                normalizedFriend.profileUrl = friend.profileUrl
-            end
-
-            if type(friend.nicknameOrAlias) == "string" and friend.nicknameOrAlias ~= "" then
-                normalizedFriend.nicknameOrAlias = friend.nicknameOrAlias
-            end
-
-            if type(friend.avatarUrl) == "string" and friend.avatarUrl ~= "" then
-                normalizedFriend.avatarUrl = friend.avatarUrl
-            end
-
-            table.insert(normalizedFriends, normalizedFriend)
-        else
-            logger:error("Skipping invalid friend record in SetFriendsCache")
-        end
-    end
-
-    return normalizedFriends
-end
-
 local function normalize_settings_payload(decodedPayload)
     if type(decodedPayload) ~= "table" then
         return nil, "settings payload must decode to a table"
@@ -251,7 +201,6 @@ local function normalize_settings_payload(decodedPayload)
     end
 
     local normalized = {
-        showFriendPickerSteamUrl = decodedPayload.settings.showFriendPickerSteamUrl == true,
         -- On unless turned off
         playSound = decodedPayload.settings.playSound ~= false
     }
@@ -523,67 +472,6 @@ function DeleteGiverData(licenseKey, steamUserID)
     return true
 end
 
-function GetFriendsCache(steamUserID)
-    assert(type(steamUserID) == "string", "steamUserID must be a string")
-
-    if steamUserID == "" or not FriendsCacheStore[steamUserID] then
-        logger:info("No friends cache found for Steam ID " .. steamUserID)
-        return "{}"
-    end
-
-    return json.encode(FriendsCacheStore[steamUserID])
-end
-
-function HasFriendsCache(steamUserID)
-    assert(type(steamUserID) == "string", "steamUserID must be a string")
-
-    if steamUserID == "" then
-        logger:info("Cannot check friends cache without Steam ID")
-        return false
-    end
-
-    return FriendsCacheStore[steamUserID] ~= nil
-end
-
-function SetFriendsCache(friendsJson, steamUserID)
-    assert(type(friendsJson) == "string", "friendsJson must be a string")
-    assert(type(steamUserID) == "string", "steamUserID must be a string")
-
-    if friendsJson == "" then
-        logger:error("No friends payload provided")
-        return false, "No friends payload provided"
-    end
-
-    if steamUserID == "" then
-        logger:error("No Steam ID provided for friends cache")
-        return false, "Steam ID not provided"
-    end
-
-    local success, decodedFriends = json_guard.decode(json, friendsJson)
-    if not success then
-        logger:error("Failed to decode friends payload JSON: " .. tostring(decodedFriends))
-        return false, "Failed to decode friends payload JSON"
-    end
-
-    local normalizedFriends, errorMessage = normalize_friend_rows(decodedFriends)
-    if not normalizedFriends then
-        logger:error("Invalid friends payload: " .. tostring(errorMessage))
-        return false, errorMessage
-    end
-
-    FriendsCacheStore[steamUserID] = {
-        friends = normalizedFriends,
-        updatedAt = os.time(),
-    }
-
-    if not save_friends_to_file() then
-        return false, "Failed to save friends cache"
-    end
-
-    logger:info("Stored " .. tostring(#normalizedFriends) .. " friends for user " .. steamUserID)
-    return true
-end
-
 -- Gifts read from the Steam Community inventory history that name their sender, kept so the
 -- frontend can pair them with gift licenses. Only the expected fields are kept.
 local function normalize_history_gifts(decoded)
@@ -720,24 +608,6 @@ function GetGiftSearchStatus(steamUserID)
     return json.encode(GiftSearchStatus[steamUserID] or {})
 end
 
-function ClearFriendsCache(steamUserID)
-    assert(type(steamUserID) == "string", "steamUserID must be a string")
-
-    if steamUserID == "" then
-        logger:error("No Steam ID provided for ClearFriendsCache")
-        return false
-    end
-
-    FriendsCacheStore[steamUserID] = nil
-
-    if not save_friends_to_file() then
-        return false
-    end
-
-    logger:info("Cleared friends cache for Steam ID: " .. steamUserID)
-    return true
-end
-
 function GetUiSettings(steamUserID)
     assert(type(steamUserID) == "string", "steamUserID must be a string")
 
@@ -779,6 +649,32 @@ function SetUiSettings(payloadJson)
     return true
 end
 
+-- Returns JSON text: {"steamID64":"<17 digits>"}, {"missing":true} for no such profile, or {} if unknown.
+-- The ID is inside JSON because digits alone reach the frontend as a number, which changes the last digits.
+-- See lib/profile_lookup.lua.
+function ResolveCustomProfile(name)
+    assert(type(name) == "string", "name must be a string")
+    local found = profile_lookup.lookup(has_http and http or nil, name)
+    if found == "none" then
+        return json.encode({ missing = true })
+    elseif found then
+        return json.encode({ steamID64 = found })
+    end
+    return "{}"
+end
+
+-- Earlier versions saved the friends list to this file. Nothing reads it, so it's deleted rather
+-- than leaving an out of date copy of the user's friends on disk.
+local function remove_old_friends_file()
+    for _, dir in ipairs({ DATA_DIR, LEGACY_DIR }) do
+        local path = fs.join(dir, "gratitude_friends.json")
+        if fs.exists(path) then
+            fs.remove(path, false)
+            logger:info("Removed the old friends file at " .. path)
+        end
+    end
+end
+
 local function on_load()
     print("Gratitude plugin loaded")
 
@@ -801,7 +697,7 @@ local function on_load()
     load_cache_from_file()
     load_consent_from_file()
     load_givers_from_file()
-    load_friends_from_file()
+    remove_old_friends_file()
     load_settings_from_file()
     load_gift_history_from_file()
 
@@ -827,7 +723,6 @@ local function on_unload()
     save_cache_to_file()
     save_consent_to_file()
     save_givers_to_file()
-    save_friends_to_file()
     save_settings_to_file()
     save_gift_history_to_file()
 end

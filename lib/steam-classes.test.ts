@@ -8,6 +8,7 @@ import {
   findSteamUiPackage,
   groupChannelsByPackage,
   type SteamClassSet,
+  classSetFromMillennium,
 } from './steam-classes';
 
 const set = (since: string, prefix: string): SteamClassSet => ({
@@ -148,5 +149,60 @@ describe('groupChannelsByPackage', () => {
       { channel: 'beta', uiPackage: pkg('ui.zip.aaa', '2') },
     ]);
     expect(groups).toHaveLength(1);
+  });
+});
+
+describe('classSetFromMillennium', () => {
+  const PLAY_SECTION = {
+    GameStatsSection: 'row-',
+    PlayBarGameName: 'name-',
+    GameStat: 'stat-',
+    Playtime: 'playtime-',
+    LastPlayed: 'button-',
+    GameStatIcon: 'icon-',
+    AchievementSVG: 'colour-',
+    GameStatRight: 'text-',
+    PlayBarLabel: 'label-',
+    PlayBarDetailLabel: 'value-',
+    Unrelated: 'other-',
+  };
+
+  it('builds a set from Millennium\'s names', () => {
+    expect(classSetFromMillennium(PLAY_SECTION)).toEqual({
+      since: 'Millennium',
+      statsRow: 'row-',
+      bigPictureStatsRow: 'row-',
+      gameName: 'name-',
+      stat: 'stat-',
+      playtimeStat: 'playtime-',
+      buttonStat: 'button-',
+      statIcon: ['icon-', 'colour-'],
+      statText: 'text-',
+      statLabel: 'label-',
+      statValue: 'value-',
+    });
+  });
+
+  it('takes the first name when Millennium gives several', () => {
+    expect(classSetFromMillennium({ ...PLAY_SECTION, GameStat: 'stat- extra-' })?.stat).toBe('stat-');
+  });
+
+  it('gives nothing when a name is missing, empty or not text', () => {
+    const { AchievementSVG: _dropped, ...withoutOne } = PLAY_SECTION;
+    expect(classSetFromMillennium(withoutOne)).toBeNull();
+    expect(classSetFromMillennium({ ...PLAY_SECTION, GameStat: '' })).toBeNull();
+    expect(classSetFromMillennium({ ...PLAY_SECTION, GameStat: true })).toBeNull();
+  });
+
+  it('gives nothing when Millennium has no class table', () => {
+    expect(classSetFromMillennium(undefined)).toBeNull();
+    expect(classSetFromMillennium(null)).toBeNull();
+    expect(classSetFromMillennium('nope')).toBeNull();
+  });
+
+  it('works with the selector and class name builders beside the listed sets', () => {
+    const set = classSetFromMillennium(PLAY_SECTION)!;
+    expect(anySetSelector([set, NEW], ['stat', 'playtimeStat'])).toBe('.stat-.playtime-, .n-stat.n-playtime');
+    expect(everySetClassName([set, set], ['statIcon'])).toBe('icon- colour-');
   });
 });

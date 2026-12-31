@@ -1,5 +1,6 @@
-import { IconsModule, definePlugin, Field, DialogButton, ToggleField, callable } from '@steambrew/client';
+import { IconsModule, Millennium, definePlugin, Field, DialogButton, ToggleField, callable } from '@steambrew/client';
 import { applyGiftHistory } from './injection/gifthistory';
+import { saveGifterSteamIDs } from './injection/gifterids';
 import { isGifterSearchRunning, startBackgroundGifterSearch } from './injection/historysearch';
 import { openInMainWindow } from './utils/openInSteam';
 import { t, uiLanguage } from './i18n';
@@ -8,7 +9,6 @@ import { injectionEngine } from './lib/framework/InjectionEngine';
 import { GiftBadge } from './components/GiftBadge';
 import { isTruthy } from './utils/truthy';
 import { gameLicenseCache } from './injection/gamelicensecache';
-import { friendsCache } from './injection/friendscache';
 import { giverCache } from './injection/givercache';
 import { loadClientLicenses } from './injection/clientlicenses';
 import { useState, useEffect } from 'react';
@@ -28,7 +28,6 @@ const SettingsContent = () => {
 	const steamUserID = getCurrentAccountID() || '';
 	const [isLoading, setIsLoading] = useState(true);
 	const [licenseCount, setLicenseCount] = useState(0);
-	const [friendCount, setFriendCount] = useState(0);
 	const [giverCount, setGiverCount] = useState(0);
 	const [historyGiverCount, setHistoryGiverCount] = useState(0);
 	const [hasConsent, setHasConsent] = useState<boolean | null>(true);
@@ -63,9 +62,6 @@ const SettingsContent = () => {
 				setLicenseCount(Object.keys(entries).length);
 			}
 
-			const friendsData = await friendsCache.getData(steamID);
-			setFriendCount(friendsData?.friends?.length || 0);
-
 			const giversData = await giverCache.getAll(steamID);
 			setGiverCount(giversData?.size || 0);
 			setHistoryGiverCount(giversData ? [...giversData.values()].filter((giver) => giver.source === 'steam-history').length : 0);
@@ -78,11 +74,9 @@ const SettingsContent = () => {
 		try {
 			const steamID = getCurrentAccountID() || '';
 			const successLicense = await gameLicenseCache.clearCache(steamID);
-			const successFriends = await friendsCache.clearCache(steamID);
-			if (isTruthy(successLicense) || isTruthy(successFriends)) {
+			if (isTruthy(successLicense)) {
 				log('Caches cleared successfully');
 				setLicenseCount(0);
-				setFriendCount(0);
 			}
 		} catch (error) {
 			logError('Error clearing cache:', error);
@@ -132,13 +126,6 @@ const SettingsContent = () => {
 				</Field>
 			)}
 			<ToggleField
-				label={t('settings.showLinks')}
-				description={t('settings.showLinksDescription')}
-				checked={settings.showFriendPickerSteamUrl}
-				onChange={(checked) => void setSetting('showFriendPickerSteamUrl', checked)}
-				bottomSeparator="standard"
-			/>
-			<ToggleField
 				label={t('settings.playSound')}
 				description={t('settings.playSoundDescription')}
 				checked={settings.playSound}
@@ -155,7 +142,7 @@ const SettingsContent = () => {
 				<>
 					<Field
 						label={t('settings.cachesLabel')}
-						description={t('settings.cachesCounts', { licenses: licenseCount.toLocaleString(uiLanguage()), friends: friendCount.toLocaleString(uiLanguage()) })}
+						description={t('settings.cachesCounts', { licenses: licenseCount.toLocaleString(uiLanguage()) })}
 						bottomSeparator="standard"
 						childrenLayout="below"
 					>
@@ -198,6 +185,8 @@ const SettingsContent = () => {
 
 let consentModalShown = false;
 
+// The SDK has no type for a popup and passes one to the window hook as `object`. These are the parts
+// used here.
 interface SteamPopup {
 	m_strName: string;
 	m_popup?: {
@@ -206,7 +195,7 @@ interface SteamPopup {
 	window: Window;
 }
 
-// Popup callback to handle main window initialization
+// Sets up the main and Big Picture windows. It's called for every window, and ignores the others.
 async function onPopupCreation(popup: SteamPopup) {
 	if (!popup) {
 		return;
@@ -264,7 +253,7 @@ async function onPopupCreation(popup: SteamPopup) {
 		const accountID = getCurrentAccountID();
 		if (accountID) {
 			void gameLicenseCache.getData(accountID).catch(() => {});
-			void loadClientLicenses(accountID).then(() => applyGiftHistory(accountID));
+			void loadClientLicenses(accountID).then(() => applyGiftHistory(accountID)).then(() => saveGifterSteamIDs(accountID));
 			startBackgroundGifterSearch(accountID);
 			void giverCache.getAll(accountID).catch(() => {});
 		}
@@ -287,32 +276,17 @@ injectionEngine.register({
 	instanceKey: (doc) => `${detectAppId(doc) ?? ''}|${detectGameName(doc) ?? ''}`,
 });
 
-// Initialize: check for existing main window and register callback for new ones
+// Millennium runs the hook for each window Steam already has open, then for each new one
 function initializePopupHandling() {
-	// @ts-ignore - g_PopupManager exists on window but isn't typed
-	const g_PopupManager = window.g_PopupManager;
-
-	if (!g_PopupManager) {
-		logError('g_PopupManager not available');
+	// Optional in the SDK's types: an older Millennium may not have it
+	if (typeof Millennium.AddWindowCreateHook !== 'function') {
+		logError('Millennium.AddWindowCreateHook is not available');
 		return;
 	}
-
-	// Handle existing main window if already loaded
-	const existingMainWindow = g_PopupManager.GetExistingPopup?.('SP Desktop_uid0');
-	if (existingMainWindow) {
-		onPopupCreation(existingMainWindow);
-	}
-
-	// Register callback for newly created popups
-	if (typeof g_PopupManager.AddPopupCreatedCallback === 'function') {
-		g_PopupManager.AddPopupCreatedCallback(onPopupCreation);
-	} else {
-		logError('AddPopupCreatedCallback is not a function');
-	}
+	Millennium.AddWindowCreateHook((popup) => void onPopupCreation(popup as SteamPopup));
 }
 
 export default definePlugin(() => {
-	// Initialize popup handling with g_PopupManager for proper startup flow
 	initializePopupHandling();
 
 	return {

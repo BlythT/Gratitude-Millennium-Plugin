@@ -5,6 +5,7 @@ import { asianLocales } from './locales/asian.ts';
 import { syncLocales } from './locales/sync.ts';
 import { soundLocales } from './locales/sound.ts';
 import { importLocales } from './locales/import.ts';
+import { chooserLocales } from './locales/chooser.ts';
 
 export { en, type MessageKey, type Messages };
 
@@ -44,7 +45,7 @@ export const STEAM_LANGUAGES: { steam: string; code: string; name: string }[] = 
 
 // Each language's phrases, from every locale file (the sync overlay's are kept separately)
 export const TRANSLATIONS: Record<string, Messages> = { en };
-for (const group of [europeanLocales, easternLocales, asianLocales, syncLocales, importLocales, soundLocales]) {
+for (const group of [europeanLocales, easternLocales, asianLocales, syncLocales, importLocales, soundLocales, chooserLocales]) {
 	for (const [code, messages] of Object.entries(group)) {
 		TRANSLATIONS[code] = { ...TRANSLATIONS[code], ...messages };
 	}

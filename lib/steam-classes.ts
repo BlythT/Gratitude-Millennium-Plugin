@@ -1,11 +1,14 @@
 // The class names Gratitude relies on in Steam's Library markup.
 //
 // Steam generates these names when it builds its UI, and a client update can rename all of them at
-// once (it did in December 2026). Each set below is the names from one generation of the client,
-// newest first. Selectors match any set, and the badge wears every set's names, so one build of
-// Gratitude works on the stable client, the beta, and a client that hasn't updated yet.
+// once (it did in December 2026). Gratitude puts the names Millennium gives for the running client
+// (classSetFromMillennium) ahead of its own list, STEAM_CLASS_SETS. Each listed set is the names
+// from one generation of the client, newest first. Selectors match any set, and the badge gets
+// every set's names, so one build of Gratitude works on the stable client, the beta, and a client
+// that hasn't updated yet.
 //
-// When Steam renames them: add a set at the top with the new names (read them from the Library in
+// The list is still needed when Millennium has no names for the running client, so update it when
+// Steam renames them: add a set at the top with the new names (read them from the Library in
 // DevTools, the stats row under a game's Play button) and keep the older sets while clients that
 // use them are still around. `npm run test:steam-classes` checks the sets against Steam's files.
 
@@ -60,6 +63,39 @@ export const STEAM_CLASS_SETS: SteamClassSet[] = [
     statValue: '_2TYVGoD27ZMfjRirKQNLfk',
   },
 ];
+
+// Which entry of playSectionClasses, from Millennium's SDK, fills each field of a set. Millennium's
+// maintainers keep that table up to date for all plugins and themes.
+const MILLENNIUM_NAMES = {
+  statsRow: 'GameStatsSection',
+  bigPictureStatsRow: 'GameStatsSection',
+  gameName: 'PlayBarGameName',
+  stat: 'GameStat',
+  playtimeStat: 'Playtime',
+  buttonStat: 'LastPlayed',
+  statIcon: ['GameStatIcon', 'AchievementSVG'],
+  statText: 'GameStatRight',
+  statLabel: 'PlayBarLabel',
+  statValue: 'PlayBarDetailLabel',
+} satisfies Omit<SteamClassSet, 'since'>;
+
+// Null unless Millennium has every name, as on an older Millennium or just after a Steam update it
+// hasn't caught up with. An empty name would make the selectors invalid.
+export function classSetFromMillennium(playSectionClasses: unknown): SteamClassSet | null {
+  if (typeof playSectionClasses !== 'object' || playSectionClasses === null) return null;
+  const classes = playSectionClasses as Record<string, unknown>;
+  const classFor = (name: string): string => {
+    const value = classes[name];
+    return typeof value === 'string' ? (value.trim().split(/\s+/)[0] ?? '') : '';
+  };
+  const set: Record<string, string | string[]> = { since: 'Millennium' };
+  for (const [field, names] of Object.entries(MILLENNIUM_NAMES)) {
+    const found = Array.isArray(names) ? names.map(classFor) : classFor(names);
+    if (Array.isArray(found) ? found.includes('') : found === '') return null;
+    set[field] = found;
+  }
+  return set as unknown as SteamClassSet;
+}
 
 type ClassField = Exclude<keyof SteamClassSet, 'since'>;
 

@@ -2,6 +2,9 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { detectAppId, detectGameName } from './dom';
 import { STEAM_CLASS_SETS } from '../../lib/steam-classes';
 
+// types.ts imports Millennium's SDK, which can't be loaded outside Steam
+vi.mock('@steambrew/client', () => ({ playSectionClasses: undefined }));
+
 vi.mock('../../lib/logger', () => ({ log: vi.fn() }));
 
 // A minimal element tree: just enough of the DOM for detectAppId's lookups

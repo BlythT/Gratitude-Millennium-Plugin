@@ -1,4 +1,6 @@
-import { STEAM_CLASS_SETS, anySetSelector, everySetClassName } from '../lib/steam-classes.ts';
+import { playSectionClasses } from '@steambrew/client';
+import { STEAM_CLASS_SETS, classSetFromMillennium, type SteamClassSet } from '../lib/steam-classes.ts';
+import { selectorsFor, uiClassesFor } from '../lib/steam-selectors.ts';
 
 // SVG Icons
 export const ICONS = {
@@ -6,43 +8,25 @@ export const ICONS = {
   question: `<svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 384 512" height="30" width="30" xmlns="http://www.w3.org/2000/svg"><path d="M202.021 0C122.202 0 70.503 32.703 29.914 91.026c-7.363 10.58-5.093 25.086 5.178 32.874l43.138 32.709c10.373 7.865 25.132 6.026 33.253-4.148 25.049-31.381 43.63-49.449 82.757-49.449 30.764 0 68.816 19.799 68.816 49.631 0 22.552-18.617 34.134-48.993 51.164-35.423 19.86-82.299 44.576-82.299 106.405V320c0 13.255 10.745 24 24 24h72.471c13.255 0 24-10.745 24-24v-5.773c0-42.86 125.268-44.645 125.268-160.627C377.504 66.256 286.902 0 202.021 0zM192 373.459c-38.196 0-69.271 31.075-69.271 69.271 0 38.195 31.075 69.27 69.271 69.27s69.271-31.075 69.271-69.271-31.075-69.27-69.271-69.27z"></path></svg>`,
 };
 
-// Steam's class names for a stat in the row under the Play button, which the badge wears to look
-// like one. See lib/steam-classes.ts: these cover every generation of the client listed there.
-export const UI_CLASSES = {
-  iconContainer: everySetClassName(STEAM_CLASS_SETS, ['statIcon']),
-  textContainer: everySetClassName(STEAM_CLASS_SETS, ['statText']),
-  label: everySetClassName(STEAM_CLASS_SETS, ['statLabel']),
-  value: everySetClassName(STEAM_CLASS_SETS, ['statValue']),
-  displayContainer: everySetClassName(STEAM_CLASS_SETS, ['stat', 'buttonStat']),
+// Millennium's names for the running client go ahead of the plugin's own list. The table comes from
+// whichever Millennium is running and can be missing, which mustn't stop the plugin loading.
+const millenniumSet = (): SteamClassSet | null => {
+  try {
+    return classSetFromMillennium(playSectionClasses);
+  } catch {
+    return null;
+  }
 };
+const fromMillennium = millenniumSet();
+const CLASS_SETS: SteamClassSet[] = fromMillennium ? [fromMillennium, ...STEAM_CLASS_SETS] : STEAM_CLASS_SETS;
 
-// Steam DOM selectors. Each matches the element in any generation of the client.
-const GAME_NAME = anySetSelector(STEAM_CLASS_SETS, ['gameName']);
-const PLAYTIME_STAT = anySetSelector(STEAM_CLASS_SETS, ['stat', 'playtimeStat']);
-const STAT = anySetSelector(STEAM_CLASS_SETS, ['stat']);
+// Put on the badge's parts so it looks like one of Steam's stats
+export const UI_CLASSES = uiClassesFor(CLASS_SETS);
 
-export const SELECTORS = {
-  standard: {
-    gameName: GAME_NAME,
-    tooltipContainer: anySetSelector(STEAM_CLASS_SETS, ['statsRow']),
-    playtimeTooltip: PLAYTIME_STAT,
-    stat: STAT,
-  },
+// Each matches under Millennium's names or any listed set's
+export const SELECTORS = selectorsFor(CLASS_SETS);
 
-  bigPicture: {
-    gameName: GAME_NAME,
-    tooltipContainer: anySetSelector(STEAM_CLASS_SETS, ['bigPictureStatsRow']),
-    playtimeTooltip: PLAYTIME_STAT,
-    stat: STAT,
-  },
-};
-
-
-// Popup/window identifiers
-export const POPUPS = {
-  main: 'SP Desktop_uid0',
-  bigPicture: 'SP BPM_uid0',
-};
+export { POPUPS } from '../lib/steam-selectors.ts';
 
 
 // Types
@@ -69,19 +53,5 @@ export type GiverData = {
   notes?: string;
   source: GiverSource;
   createdAt: number;
-  updatedAt: number;
-};
-
-export type FriendRecord = {
-  steamID64: string;
-  profileUrl?: string;
-  displayName: string;
-  nicknameOrAlias?: string | null;
-  avatarUrl?: string;
-  updatedAt: number;
-};
-
-export type FriendsCacheSnapshot = {
-  friends: FriendRecord[];
   updatedAt: number;
 };
