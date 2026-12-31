@@ -6,6 +6,7 @@
 import { callable, findModuleExport, sleep } from '@steambrew/client';
 import { customLinkName, customLinkOwners, normalizeProfileUrl, type LinkedAccount } from '../../lib/gift-history';
 import { logError } from '../../lib/logger';
+import { profileLookupAnswer } from '../../lib/steam-friend-parts';
 import { steamFriends } from './friendParts';
 
 // The part of Steam's answer read here. Steam's objects aren't typed
@@ -83,9 +84,7 @@ export function steamIDForCustomLink(profileUrl: string | undefined): Promise<st
 	const lookup = (async () => {
 		const friend = (await friendCustomLinks()).get(link);
 		if (friend) return friend;
-		const answer = await resolveCustomProfile({ name }).catch(() => '');
-		if (/^\d{17}$/.test(answer)) return answer;
-		return answer === 'none' ? null : undefined;
+		return profileLookupAnswer(await resolveCustomProfile({ name }).catch(() => ''));
 	})();
 	lookups.set(link, lookup);
 	// A lookup that couldn't find out is forgotten, so it's tried again

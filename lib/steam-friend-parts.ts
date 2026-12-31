@@ -114,3 +114,15 @@ export function parseProfileEntry(text: string): ProfileEntry | null {
 	if (!link) return null;
 	return link[2] ? { steamID64: link[2] } : { profileUrl: `https://steamcommunity.com/${link[1]}` };
 }
+
+// Reads ResolveCustomProfile's answer: the SteamID64 as a string, null if there is no such profile,
+// or undefined if it couldn't be found out.
+export function profileLookupAnswer(raw: unknown): string | null | undefined {
+	try {
+		const answer = JSON.parse(String(raw)) as { steamID64?: unknown; missing?: unknown } | null;
+		if (typeof answer?.steamID64 === 'string' && /^\d{17}$/.test(answer.steamID64)) return answer.steamID64;
+		return answer?.missing === true ? null : undefined;
+	} catch {
+		return undefined;
+	}
+}

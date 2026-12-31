@@ -649,11 +649,18 @@ function SetUiSettings(payloadJson)
     return true
 end
 
--- Returns the SteamID64 for a custom profile link's name, "none" when there is no such profile, or ""
--- when it couldn't find out. See lib/profile_lookup.lua.
+-- Returns JSON text: {"steamID64":"<17 digits>"}, {"missing":true} for no such profile, or {} if unknown.
+-- The ID is inside JSON because digits alone reach the frontend as a number, which changes the last digits.
+-- See lib/profile_lookup.lua.
 function ResolveCustomProfile(name)
     assert(type(name) == "string", "name must be a string")
-    return profile_lookup.lookup(has_http and http or nil, name) or ""
+    local found = profile_lookup.lookup(has_http and http or nil, name)
+    if found == "none" then
+        return json.encode({ missing = true })
+    elseif found then
+        return json.encode({ steamID64 = found })
+    end
+    return "{}"
 end
 
 -- Earlier versions saved the friends list to this file. Nothing reads it, so it's deleted rather

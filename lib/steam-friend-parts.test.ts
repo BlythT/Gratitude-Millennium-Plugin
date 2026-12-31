@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+	profileLookupAnswer,
 	STEAM_FRIEND_FIELDS,
 	STEAM_FRIEND_PARTS,
 	friendMatches,
@@ -112,6 +113,20 @@ describe('parseProfileEntry', () => {
 	it('gives null for a name or another site', () => {
 		for (const text of ['', 'Sam Example', '1234', 'https://example.com/id/sam', 'https://steamcommunity.com/groups/sam']) {
 			expect(parseProfileEntry(text), text).toBeNull();
+		}
+	});
+});
+
+describe('profileLookupAnswer', () => {
+	it('reads a SteamID64 as text', () => {
+		expect(profileLookupAnswer('{"steamID64":"76561197960287930"}')).toBe('76561197960287930');
+	});
+	it('reads a missing profile as null', () => {
+		expect(profileLookupAnswer('{"missing":true}')).toBeNull();
+	});
+	it('reads anything else as not known', () => {
+		for (const raw of ['{}', '[]', '', 'none', '"none"', '76561197960287930', 76561197960287930, '{"steamID64":76561197960287930}', undefined]) {
+			expect(profileLookupAnswer(raw)).toBeUndefined();
 		}
 	});
 });
